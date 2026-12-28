@@ -1,0 +1,7 @@
+.env
+__pycache__/
+*.pyc
+board/status.md
+.factory-user
+board/dashboard.html
+.venv/

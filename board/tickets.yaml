@@ -1,0 +1,545 @@
+# Jira-style tickets for PDS-015. Shared file: change it through a small PR approved by the team, then run `factory.py check`.
+# key      PDS-nnn (unique). Branch name = feature/<key>-<slug>.
+# task     id in backlog.yaml that the factory agent runs for this ticket (null = manual ticket, no agent).
+# assignee must equal the owner of the linked task (checked by `factory.py check`).
+# depends  extra ticket keys (dependencies of the linked task are added automatically).
+# Status is NOT stored here: it lives in board/tickets-state/<key>.json (one file per ticket, written by the factory only).
+epics:
+  0-foundations: Foundations
+  1-demo-app: Demo application
+  2-pipeline: CI/CD pipeline
+  3-ai-scoring: AI scoring
+  4-remediation: LLM remediation
+  5-policy: Policy as code
+  6-dashboard: Metrics dashboard
+  7-evaluation: Evaluation
+  8-report: Report and defense
+
+tickets:
+# ------------------------------------------------------------------ Foundations
+- key: PDS-026
+  task: null
+  phase: 0-foundations
+  title: Bootstrap the GitHub repo, develop branch and branch protection
+  assignee: mohamed
+  priority: Highest
+  points: 2
+  labels: [setup, git]
+  description: |
+    Nothing else can be merged safely until the repository rules exist. Create the GitHub repository from the factory
+    folder, create the long-lived `develop` branch from `main`, and make `develop` the default target of every pull request.
+    Put the real GitHub logins of all three team members into `factory.yaml` (team.*.github) and `.github/CODEOWNERS`, then protect
+    `develop` and `main`: pull requests only, one review from ANOTHER team member, and the `factory-check` workflow must pass.
+    Finish by running `python orchestrator/factory.py check` on a clean clone to prove the ownership rules work.
+  acceptance:
+    - "`develop` exists, is the default branch for PRs, and direct pushes are blocked"
+    - "All three GitHub logins are in factory.yaml and CODEOWNERS (no REPLACE_ME / GITHUB_ placeholders left)"
+    - "A test PR touching another member's folder turns the `factory-check` guard red"
+    - "Each member has run `echo <name> > .factory-user` and `factory.py tickets --mine` shows only their tickets"
+
+- key: PDS-027
+  task: null
+  phase: 0-foundations
+  title: Install the local toolchain and create the kind cluster
+  assignee: mohamed
+  priority: High
+  points: 3
+  labels: [setup, kubernetes]
+  description: |
+    The gates of the factory call real tools (yamllint, terraform, opa, conftest, shellcheck, docker). A missing tool
+    marks a task "unverified", so install them once and keep the list in the README. Create a local Kubernetes cluster
+    with kind (or k3s) and deploy a hello-world pod to prove that the demo application will run later.
+    Document the exact versions that worked, because the CI workflow and the report must use the same ones.
+  acceptance:
+    - "`yamllint`, `terraform`, `opa`, `conftest`, `shellcheck`, `docker` all answer `--version`"
+    - "`kubectl get nodes` shows a Ready kind or k3s node"
+    - "Tool versions are written in docs/ (a short table, no screenshots)"
+
+- key: PDS-028
+  task: null
+  phase: 0-foundations
+  title: Configure the LLM provider, API-key hygiene and a local-model fallback
+  assignee: marouani
+  priority: High
+  points: 3
+  labels: [setup, llm, security]
+  description: |
+    The remediation agent and the factory both call an LLM. Decide which provider each of us uses, store the key only in the
+    environment (`ANTHROPIC_API_KEY` / `OPENCODE_MODEL`, never in git), and check that `.gitignore` covers `.env`. For OpenCode,
+    pick a free model (for example `opencode/deepseek-v4.1-flash-free`, or another free model) via `OPENCODE_MODEL`.
+    Test a small local model (for example through Ollama) as a free fallback for development of the remediation agent, so tokens
+    are spent only on the final runs. Record the monthly budget in `factory.yaml` (budgets.run_total) and agree who stops the work if it is exceeded.
+  acceptance:
+    - "A secret scan of the repository history finds no API key"
+    - "The remediation agent can be pointed to a local model with one setting"
+    - "`factory.py run --dry-run` prints a cost preview for your next ticket"
+
+- key: PDS-001
+  task: T00
+  phase: 0-foundations
+  title: Architecture, ADRs and repository layout
+  assignee: mohamed
+  priority: Highest
+  points: 5
+  labels: [architecture, approval]
+  description: |
+    The architect agent designs the whole system once so nobody has to debate it later. It must describe the three
+    microservices, the pipeline stages (SAST, SCA, secrets, IaC, image scan, SBOM, signing), where findings are normalised
+    to the UnifiedFinding schema, how the scoring engine and the remediation agent plug in, and where the two policy gates sit
+    (CI quality gate and Kubernetes admission). Every technology choice is recorded as a short ADR with its alternatives.
+    This ticket needs ALL THREE team members to approve before anything else is built on it, because every later ticket reads docs/architecture.md.
+  acceptance:
+    - "docs/architecture.md contains a component diagram and the data flow from commit to deployment decision"
+    - "docs/adr.md has one ADR per major choice (CI system, policy engine, ML model, cluster)"
+    - "All three team members ran `factory.py approve T00`"
+    - "No contract in contracts/ was changed without a note in the ADR file"
+
+# ------------------------------------------------------------------ Demo application
+- key: PDS-002
+  task: T01
+  phase: 1-demo-app
+  title: Build the 3 demo microservices with injected code and dependency flaws
+  assignee: mohamed
+  priority: High
+  points: 8
+  labels: [demo-app, injected-flaws]
+  description: |
+    Build a web gateway, an orders API and a payments service, small but realistic. Plant known weaknesses on purpose:
+    an injection bug, an unsafe deserialisation, a hard-coded FAKE secret marked `# INJECTED`, and dependencies pinned to
+    versions that carry real CVEs (some of them listed in the CISA KEV catalogue). Every planted flaw is written in
+    `injected-flaws.yaml` with id, service, file, category and expected severity. That file is the ground truth used
+    by the evaluation, so it must be exact.
+  acceptance:
+    - "Three services start, and `python -m compileall` passes on product/demo-app/services"
+    - "injected-flaws.yaml lists every planted flaw with file and line"
+    - "At least 3 flaws per service and at least 2 KEV-listed CVEs among the dependencies"
+    - "No real secret anywhere; fake secrets carry the `# INJECTED` marker"
+
+- key: PDS-003
+  task: T02
+  phase: 1-demo-app
+  title: Dockerfiles and Kubernetes manifests (kind) with injected misconfigurations
+  assignee: mohamed
+  priority: High
+  points: 5
+  labels: [demo-app, docker, kubernetes]
+  description: |
+    Containerise the three services and write the Kubernetes manifests that deploy them on kind with kustomize.
+    Add realistic misconfigurations on purpose: a container running as root, `latest` image tags, no resource limits,
+    a privileged pod, a service exposed without need, a missing NetworkPolicy. Add each one to injected-flaws.yaml.
+    One service must be internet-exposed and another internal-only, because the scoring engine uses exposure as a feature.
+  acceptance:
+    - "`yamllint -d relaxed product/demo-app/k8s` passes"
+    - "kustomization.yaml builds the full stack"
+    - "At least 5 Kubernetes/Docker misconfigurations are registered in injected-flaws.yaml"
+    - "Exposure (internet / internal) is declared per service, and matches the asset-context file used by scoring"
+
+- key: PDS-004
+  task: T03
+  phase: 1-demo-app
+  title: Terraform (OpenTofu compatible) with injected IaC flaws
+  assignee: mohamed
+  priority: Medium
+  points: 3
+  labels: [demo-app, terraform, iac]
+  description: |
+    Write a small Terraform module for the infrastructure around the demo (storage bucket, network rules, an IAM-style
+    policy) with deliberate flaws that Checkov will catch: a public bucket, an unrestricted ingress rule, unencrypted storage,
+    a wildcard permission. Keep it plannable offline, with no cloud account needed. Register each flaw in injected-flaws.yaml.
+  acceptance:
+    - "`terraform fmt -check -recursive product/demo-app/terraform` passes"
+    - "`terraform validate` passes without credentials"
+    - "At least 4 IaC flaws registered in injected-flaws.yaml"
+
+# ------------------------------------------------------------------ CI/CD pipeline
+- key: PDS-005
+  task: T04
+  phase: 2-pipeline
+  title: Normalizer from SARIF/JSON to the UnifiedFinding schema
+  assignee: mohamed
+  priority: High
+  points: 8
+  labels: [pipeline, python, sarif]
+  description: |
+    Every scanner speaks its own format. Write a pure-Python normalizer that reads SARIF and the native JSON of Semgrep,
+    Trivy, Grype, Gitleaks and Checkov and outputs a list of UnifiedFinding objects as defined in contracts/finding.schema.json.
+    Each finding gets a stable fingerprint (tool + rule + location + package), because the MTTR metric later depends on
+    recognising the same finding across runs. Work from small fixture files, with no network and no scanner installed.
+  acceptance:
+    - "`pytest -q product/pipeline/normalizer` passes"
+    - "Every output object validates against finding.schema.json"
+    - "Running the normalizer twice on the same input gives identical fingerprints"
+    - "One fixture per scanner is committed under the normalizer tests"
+
+- key: PDS-006
+  task: T05
+  phase: 2-pipeline
+  title: GitHub Actions CI with Semgrep, Trivy, Gitleaks, Checkov and SARIF upload
+  assignee: mohamed
+  priority: Highest
+  points: 8
+  labels: [pipeline, github-actions]
+  description: |
+    Create the main CI workflow that runs on every pull request to `develop`: SAST (Semgrep), dependency and image scan
+    (Trivy), secrets (Gitleaks) and IaC (Checkov). Results are uploaded as SARIF and passed through the normalizer to produce
+    one unified findings file as a build artefact. Pin every action to a version or commit SHA, give the workflow the least
+    permissions it needs, and measure the build time, since "build overhead" is one of the numbers in the final report.
+  acceptance:
+    - "`yamllint -d relaxed .github/workflows/ci.yml` passes"
+    - "A run on the demo app produces findings.unified.json as an artefact"
+    - "All actions are pinned and `permissions:` is set at the top of the workflow"
+    - "Build duration is logged in the run summary"
+
+- key: PDS-007
+  task: T06
+  phase: 2-pipeline
+  title: SBOM with Syft, scan with Grype, signing and verification with Cosign
+  assignee: mohamed
+  priority: High
+  points: 5
+  labels: [pipeline, sbom, supply-chain]
+  description: |
+    Produce a CycloneDX SBOM for each image with Syft, scan it with Grype, then sign the image and the SBOM with Cosign
+    (keyless if possible, key-based for local runs). Add a verification step that fails the pipeline when a signature is
+    missing or invalid, to show that the supply chain is actually protected and not only decorated.
+  acceptance:
+    - "`yamllint -d relaxed .github/workflows/sbom-sign.yml` passes"
+    - "The SBOM is attached to the run and listed in the summary"
+    - "A tampered image makes the verify step fail (shown in the demo notes)"
+
+- key: PDS-008
+  task: T07
+  phase: 2-pipeline
+  title: DefectDojo with docker compose and an import script
+  assignee: mohamed
+  priority: Medium
+  points: 3
+  labels: [pipeline, defectdojo]
+  description: |
+    Provide a docker compose file that starts DefectDojo locally and a script that imports the unified findings (or SARIF)
+    through its API. DefectDojo is the "single repository of results" required by the project sheet. Credentials come from
+    environment variables, never from the file.
+  acceptance:
+    - "`docker compose -f product/pipeline/defectdojo/docker-compose.yml config` passes"
+    - "The import script is idempotent: a second import does not duplicate findings"
+    - "No password is committed"
+
+# ------------------------------------------------------------------ AI scoring
+- key: PDS-009
+  task: T08
+  phase: 3-ai-scoring
+  title: EPSS and CISA KEV snapshot loaders with an offline cache
+  assignee: marouani
+  priority: High
+  points: 3
+  labels: [ai, data, epss, kev]
+  description: |
+    The scoring engine needs the exploit probability from EPSS and the known-exploited list from CISA KEV. Write loaders
+    that download both datasets once, store a dated snapshot in `product/ai/scoring/data/`, and then work fully offline.
+    Add the asset-context file (per service: exposure and criticality from 1 to 5). Tests use tiny sample snapshots, so
+    they run in a second and never touch the network. This ticket has no dependency, so you can start it on day one.
+  acceptance:
+    - "`pytest -q product/ai/scoring/tests` passes offline"
+    - "Loading a missing CVE returns a default instead of an exception (EPSS fallback 0.05)"
+    - "The snapshot date is stored and printed, so results are reproducible"
+
+- key: PDS-010
+  task: T09
+  phase: 3-ai-scoring
+  title: Rule-based contextual scorer (baseline) with CLI and unit tests
+  assignee: marouani
+  priority: Highest
+  points: 5
+  labels: [ai, scoring, baseline]
+  description: |
+    Implement the deterministic baseline of contracts/scoring-spec.md: base severity, exploit likelihood (EPSS or KEV),
+    and context (exposure, asset criticality, reachability) combined in a score from 0 to 100 with the four priority bands.
+    The KEV rule must hold: a KEV-listed flaw on an exposed service never scores below 90. Provide a CLI that reads
+    UnifiedFinding JSON and writes the same findings with an `enrichment` block. Use contracts/fixtures/findings.sample.json
+    until Mohamed's real normalizer output is merged.
+  acceptance:
+    - "`pytest -q product/ai/scoring/tests` passes, including the KEV >= 90 rule"
+    - "Output validates against the finding schema (enrichment included)"
+    - "Same input gives the same output (no randomness)"
+    - "Non-CVE findings (secret, IaC, SAST) are scored without EPSS"
+
+- key: PDS-011
+  task: T10
+  phase: 3-ai-scoring
+  title: ML exploit-probability model with a time-based split
+  assignee: marouani
+  priority: High
+  points: 8
+  labels: [ai, ml, scikit-learn]
+  description: |
+    Train a gradient-boosting model (scikit-learn or XGBoost) that predicts exploitation from public features: CVSS vector,
+    CWE, age, vendor and product, EPSS history. Use a TIME-BASED split (train on older CVEs, test on newer) to avoid
+    leakage, set every random seed, and save the metrics to JSON. Plug the predicted probability into the scorer in place
+    of the raw EPSS value. Be honest in the metrics: report the baseline (EPSS alone) next to the model.
+  acceptance:
+    - "`train.py` is reproducible: two runs give identical metrics"
+    - "Metrics file contains AUC and precision@k for the model and for the EPSS baseline"
+    - "The scorer works with and without the model file present"
+
+- key: PDS-012
+  task: T11
+  phase: 3-ai-scoring
+  title: Benchmark contextual scoring against CVSS-only ranking
+  assignee: mariem
+  priority: High
+  points: 5
+  labels: [ai, evaluation, benchmark]
+  description: |
+    Compare two rankings of the same findings: CVSS-only and contextual. Measure how well each puts the truly exploited
+    flaws first, using the ground truth in injected-flaws.yaml and the KEV labels: recall@5/10/20, NDCG@k, and noise
+    reduction = 1 - (critical+high contextual / critical+high CVSS-only). Output one JSON file. These numbers go straight
+    into the report, so the script must be deterministic and runnable offline.
+  acceptance:
+    - "`python product/eval/benchmark_scoring.py --offline` exits 0"
+    - "The JSON has recall@k, NDCG@k and noise_reduction for both rankings"
+    - "Waiting on PDS-002: the ground truth file must be merged first"
+
+# ------------------------------------------------------------------ LLM remediation
+- key: PDS-013
+  task: T12
+  phase: 4-remediation
+  title: Guardrails against slopsquatting, secret leaks and oversized diffs
+  assignee: marouani
+  priority: Highest
+  points: 5
+  labels: [llm, security, guardrails]
+  description: |
+    Before any model output is trusted, three checks must exist. (1) Package existence: every dependency the model proposes
+    is checked against the real registry (and an allowlist), to stop "slopsquatting", where an attacker registers a name the
+    model invented. (2) Secret redaction: code and findings are scrubbed of secrets before being sent to the LLM.
+    (3) Diff limits: a patch that is too large or touches unrelated files is rejected. This is also the base of the
+    "risks of AI in the supply chain" chapter of the report. This ticket has no dependency, so you can start on day one.
+  acceptance:
+    - "`pytest -q product/ai/remediation/guardrails` passes with registry calls mocked"
+    - "A made-up package name is rejected, a real one is accepted"
+    - "A string shaped like an API key never reaches the mocked LLM client"
+    - "A patch above the line limit is refused with a clear reason"
+
+- key: PDS-014
+  task: T13
+  phase: 4-remediation
+  title: LLM remediation agent that generates patches and PR descriptions
+  assignee: marouani
+  priority: Highest
+  points: 8
+  labels: [llm, remediation, agent]
+  description: |
+    For the top-priority findings, the agent proposes a fix: bump a vulnerable dependency, harden a Dockerfile, fix a
+    Kubernetes or Terraform setting. Output is a patch plus a pull request body that explains the problem, the change and
+    the risk. The LLM client is an interface, so tests use a mock and cost nothing. Every proposal passes through the
+    guardrails of PDS-013 before it is accepted.
+  acceptance:
+    - "`pytest -q product/ai/remediation` passes using the mocked client"
+    - "A fix proposal with an unknown package is rejected by the guardrails"
+    - "The PR body contains: finding, change, why it is safe, how it was verified"
+
+- key: PDS-015
+  task: T14
+  phase: 4-remediation
+  title: Remediation PR workflow that merges only when the pipeline is green
+  assignee: marouani
+  priority: Medium
+  points: 5
+  labels: [llm, github-actions]
+  description: |
+    Connect the agent to GitHub: open the pull request, let the CI of PDS-006 run on it, and merge only if every check
+    is green. A failed run leaves the PR open with the failing log attached. The workflow is the proof for the objective
+    "fixes must pass the pipeline before any merge", so keep its logic explicit and easy to demo.
+  acceptance:
+    - "`yamllint -d relaxed .github/workflows/remediation-pr.yml` passes"
+    - "Merge is impossible while a required check is red"
+    - "Waiting on PDS-006 (CI) and PDS-014 (agent)"
+
+# ------------------------------------------------------------------ Policy as code
+- key: PDS-016
+  task: T15
+  phase: 5-policy
+  title: Rego CI quality gate with Conftest tests
+  assignee: mariem
+  priority: High
+  points: 5
+  labels: [policy, opa, rego]
+  description: |
+    Write the CI gate in Rego: the build is blocked when scored findings contain a critical item, a KEV-listed flaw on an
+    exposed service, a secret, or an unsigned artefact. Add pass and fail fixtures and `opa test` cases for each rule.
+    Messages must say WHICH finding blocked the build and why, so developers can act on them.
+  acceptance:
+    - "`opa test product/policies/ci-gate` passes"
+    - "One failing and one passing fixture exist for every rule"
+    - "The deny message contains the finding id and rule name"
+
+- key: PDS-017
+  task: T16
+  phase: 5-policy
+  title: Kyverno admission policies and a time-boxed exception workflow
+  assignee: mariem
+  priority: High
+  points: 5
+  labels: [policy, kyverno, kubernetes]
+  description: |
+    Write admission policies that refuse pods running as root, using `latest` tags, privileged, or coming from an
+    unsigned image. Add the exception mechanism required by the project sheet: an exception has a justification, an
+    approver, an expiry date, and is stored in exceptions.yaml so it is traced in git. An expired exception must stop working
+    by itself.
+  acceptance:
+    - "`yamllint -d relaxed product/policies` passes"
+    - "Every exception has reason, approver and expires_at"
+    - "A test shows that an expired exception no longer allows the deployment"
+
+- key: PDS-018
+  task: T17
+  phase: 5-policy
+  title: Block-then-allow demo script
+  assignee: mariem
+  priority: Medium
+  points: 2
+  labels: [policy, demo]
+  description: |
+    One script that tells the story in front of the jury: deploy the vulnerable app and see it blocked with a clear
+    reason, record a justified exception (or apply the fix), deploy again and see it allowed. Print each step in plain words.
+  acceptance:
+    - "`shellcheck product/policies/demo/demo.sh` passes"
+    - "The script runs end to end in less than 3 minutes on the kind cluster"
+
+# ------------------------------------------------------------------ Dashboard
+- key: PDS-019
+  task: T18
+  phase: 6-dashboard
+  title: Prometheus exporter and Grafana dashboard for open vulnerabilities, MTTR and fix acceptance
+  assignee: mariem
+  priority: High
+  points: 8
+  labels: [dashboard, prometheus, grafana]
+  description: |
+    The project sheet asks for a tracking dashboard. Write a small Prometheus exporter that reads scored findings and exposes
+    open vulnerabilities by priority, mean time to remediate (from first_seen to resolved_at) and the fix acceptance rate.
+    Provide a Grafana dashboard as JSON and seed data, so it shows meaningful curves on the very first start without a real pipeline.
+    (This is the security dashboard of the product. The team ticket board of the factory is separate.)
+  acceptance:
+    - "`docker compose -f product/dashboard/docker-compose.yml config` passes"
+    - "`pytest -q product/dashboard` passes"
+    - "The three panels (open vulns, MTTR, acceptance rate) are populated by the seed data"
+
+# ------------------------------------------------------------------ Evaluation
+- key: PDS-020
+  task: T19
+  phase: 7-evaluation
+  title: Evaluation harness for noise reduction, MTTR, fix acceptance and build overhead
+  assignee: mariem
+  priority: High
+  points: 5
+  labels: [evaluation, metrics]
+  description: |
+    One command that reproduces every number of the report: noise reduction, mean time to remediate, accepted-fix rate and
+    build-time overhead of the security stages. It reads results from product/eval/results and writes a single JSON.
+    The rule of the factory applies: report numbers come only from these files.
+  acceptance:
+    - "`python product/eval/run_all.py --offline` exits 0"
+    - "Each metric has a value, a unit and the file it came from"
+    - "Waiting on PDS-012, PDS-015 and PDS-019"
+
+- key: PDS-021
+  task: T20
+  phase: 7-evaluation
+  title: Cross-review of Mohamed's platform work (diff only)
+  assignee: marouani
+  priority: Medium
+  points: 3
+  labels: [review]
+  description: |
+    Review the pipeline, the normalizer and the Rego policies written by Mohamed, looking only at the diffs. Check security
+    (permissions, pinned actions, secrets), correctness of the policies and anything that would surprise the jury.
+    Write findings in board/reviews/review-of-mohamed.md with a severity for each item.
+  acceptance:
+    - "The review file lists each finding with file, severity and suggested fix"
+    - "Waiting on PDS-007 and PDS-018"
+
+- key: PDS-024
+  task: T23
+  phase: 7-evaluation
+  title: Cross-review of Yassine's AI work (diff only)
+  assignee: mariem
+  priority: Medium
+  points: 3
+  labels: [review]
+  description: |
+    Review the scorer, the ML model, the remediation agent and the guardrails written by Yassine, looking only at the
+    diffs. Pay attention to data leakage in the train/test split, prompts that could leak secrets, and guardrails that can be bypassed.
+    Write findings in board/reviews/review-of-marouani.md with a severity for each item.
+  acceptance:
+    - "The review file lists each finding with file, severity and suggested fix"
+    - "Waiting on PDS-011 and PDS-014"
+
+# ------------------------------------------------------------------ Report and defense
+- key: PDS-022
+  task: T21
+  phase: 8-report
+  title: Report part A in French (context, architecture, CI/CD, policies)
+  assignee: mohamed
+  priority: Medium
+  points: 5
+  labels: [report, french]
+  description: |
+    Write part A of the report in French from the real handoffs and architecture documents: context and objectives,
+    architecture, the CI/CD pipeline, the policy-as-code gates and the exception process. Do not invent numbers; if
+    a figure is needed, it comes from product/eval/results.
+  acceptance:
+    - "product/report/partie-a.md exists and has no placeholder text"
+    - "Every figure is traceable to a results file or a handoff"
+    - "Waiting on PDS-018 and PDS-021"
+
+- key: PDS-025
+  task: T24
+  phase: 8-report
+  title: Report part B in French (scoring, remediation, numbers, AI risks)
+  assignee: mariem
+  priority: Medium
+  points: 8
+  labels: [report, french]
+  description: |
+    Write part B: the scoring method and its comparison with CVSS, the remediation agent and its guardrails, the quantified
+    results, and the analysis of AI risks in the supply chain (wrong fixes, slopsquatting, secrets sent to the model).
+    The numbers must come from the evaluation harness, and the limits of the study must be stated honestly.
+  acceptance:
+    - "product/report/partie-b.md exists with a results table from product/eval/results"
+    - "The three AI risks each have a described attack, a measured or demonstrated example and a mitigation"
+    - "Waiting on PDS-020 and PDS-024"
+
+- key: PDS-023
+  task: T22
+  phase: 8-report
+  title: Merge the report and write the demo script and defense plan
+  assignee: mohamed
+  priority: Medium
+  points: 3
+  labels: [report, defense]
+  description: |
+    Merge parts A and B into one coherent report (same vocabulary, same figure numbering, one bibliography) and write the
+    demo script and the plan of the oral defense with timings for each team member.
+  acceptance:
+    - "product/report/rapport.md and demo-script.md exist"
+    - "The defense plan fits the allowed time and gives all three members balanced speaking time"
+    - "Waiting on PDS-022 and PDS-025"
+
+- key: PDS-029
+  task: null
+  phase: 8-report
+  title: Rehearse the defense and test the demo on a clean machine
+  assignee: marouani
+  priority: High
+  points: 3
+  labels: [defense, demo]
+  depends: [PDS-023]
+  description: |
+    Run the whole demo from a fresh clone on a machine that has never seen the project: pipeline run, scoring, remediation PR,
+    block-then-allow. Time it, note every step that failed or surprised you, and fix the script. Do two timed rehearsals
+    with the supervisor's likely questions (why not CVSS only, what if the LLM hallucinates a package, how is a secret protected).
+  acceptance:
+    - "The demo runs from a fresh clone with the documented commands only"
+    - "Two timed rehearsals done, with a list of questions and answers"
+    - "A backup recording or screenshots exist in case the network fails"

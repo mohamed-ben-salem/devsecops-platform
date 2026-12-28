@@ -1,0 +1,47 @@
+# Factory configuration — single place to tune cost and routing.
+project: PDS-015
+team:                        # ids used in backlog `owner`, --me, ledgers. `display` + `aliases` are what people type/see.
+  mohamed:  {name: Mohamed Ben Salem,          display: Mohamed, aliases: [mohamed],          github: mohamed-ben-salem, color: "#2f5bff"}
+  marouani: {name: Mohamed Yassine Marouani,   display: Yassine, aliases: [yassine, marouani], github: REPLACE_ME, color: "#e8457c"}
+  mariem:   {name: Mariem,                     display: Mariem,  aliases: [mariem],           github: REPLACE_ME, color: "#1f9d55"}
+git:                         # branch automation (commit + push always need a human "yes")
+  remote: origin
+  base: develop              # every feature branch starts from origin/develop; PRs target develop (opened by hand)
+  branch_prefix: feature     # -> feature/PDS-001-architecture-adrs-and-repository-layout
+dashboard:
+  port: 8765
+  poll_seconds: 3            # browser refresh rate (cheap: served from a cache)
+  fetch_seconds: 20          # `git fetch` rate, so your teammates' pushes show up by themselves
+models:                      # routing tiers for the orchestrator (free OpenCode models; change names here only)
+  strong: opencode/deepseek-v4.1-flash-free   # architect + last-resort escalation
+  default: opencode/muse-ember-1.1-free       # builders
+  cheap: opencode/flint-v1.1-free             # review, docs, planning, status
+budgets:                     # "weighted tokens" = in + 1.25*cache_write + 0.1*cache_read + 5*out
+  run_total: 1500000         # hard stop for one orchestrator run
+  default_task: 60000        # per-task cap unless overridden in backlog
+  max_turns: 12              # LLM round-trips per attempt
+  max_output_per_turn: 4000
+context:
+  max_chars_per_file: 12000  # larger files are truncated (head+tail)
+  tool_result_chars: 3000
+  keep_recent_turns: 3       # older tool results are pruned to "[pruned]"
+  handoff_max_words: 120
+retries: {same_model: 1, escalate: 1}   # attempt plan: m, m, strong
+gate_timeout_s: 300
+agent_allowed_commands:      # prefix allowlist for the agent `run` tool (no shell)
+  - python
+  - pytest
+  - ruff
+  - yamllint
+  - terraform fmt
+  - terraform validate
+  - opa test
+  - opa eval
+  - conftest test
+  - kubectl apply --dry-run
+  - docker compose config
+  - shellcheck
+  - jq
+  - grep
+  - git status
+  - git diff

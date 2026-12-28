@@ -1,0 +1,21 @@
+name: factory-check
+on:
+  pull_request:
+    branches: [develop, main]
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install pyyaml==6.0.2 jsonschema==4.23.0
+      - name: backlog + tickets valid
+        run: python orchestrator/factory.py check
+      - run: python tests/test_orchestrator.py
+      - name: ticket workflow (branches, approved ship, board)
+        run: python tests/test_tickets.py
+      - name: ownership guard
+        run: python orchestrator/factory.py guard --base origin/${{ github.base_ref }} --actor "${{ github.actor }}"

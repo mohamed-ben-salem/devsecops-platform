@@ -1,0 +1,20 @@
+# Replace the placeholders with the three GitHub logins. Enable "Require review from Code Owners" on main.
+* @mohamed-ben-salem @GITHUB_MAROUANI @GITHUB_MARIEM
+/contracts/                      @mohamed-ben-salem @GITHUB_MAROUANI @GITHUB_MARIEM
+/factory.yaml                    @mohamed-ben-salem @GITHUB_MAROUANI @GITHUB_MARIEM
+/board/backlog.yaml              @mohamed-ben-salem @GITHUB_MAROUANI @GITHUB_MARIEM
+/board/tickets.yaml              @mohamed-ben-salem @GITHUB_MAROUANI @GITHUB_MARIEM
+# Mohamed: platform / DevSecOps
+/product/demo-app/               @mohamed-ben-salem
+/product/pipeline/               @mohamed-ben-salem
+/.github/workflows/ci.yml        @mohamed-ben-salem
+/.github/workflows/sbom-sign.yml @mohamed-ben-salem
+/product/report/partie-a.md      @mohamed-ben-salem
+# Marouani (Yassine): AI / scoring & remediation
+/product/ai/                     @GITHUB_MAROUANI
+/.github/workflows/remediation-pr.yml @GITHUB_MAROUANI
+# Mariem: policy, dashboard, evaluation, report part B
+/product/policies/               @GITHUB_MARIEM
+/product/dashboard/              @GITHUB_MARIEM
+/product/eval/                   @GITHUB_MARIEM
+/product/report/partie-b.md      @GITHUB_MARIEM

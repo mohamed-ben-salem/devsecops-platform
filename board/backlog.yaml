@@ -1,0 +1,287 @@
+# Work items. owner = who runs it (only the owner may run/reset it). Edit via PR + `factory.py check`.
+# State lives in board/state/<id>.json (one file per task => no git conflicts).
+# agent: .opencode/agents/<agent>.md | model: optional tier override (strong|default|cheap)
+# outputs: globs the agent may write (must never overlap across owners) | deliverables: files that MUST exist
+# gate: deterministic check (no LLM) | approvers: every listed person must `factory.py approve <id>`
+tasks:
+- id: T00
+  phase: 0-foundations
+  title: Architecture, ADRs, repo layout
+  agent: architect
+  deps: []
+  inputs: [docs/project-brief.md, contracts/finding.schema.json, contracts/scoring-spec.md]
+  outputs: [docs/*]
+  deliverables: [docs/architecture.md, docs/adr.md]
+  gate: []
+  budget: 50000
+  owner: mohamed
+  approvers: [mohamed, marouani, mariem]
+- id: T01
+  phase: 1-demo-app
+  title: 3 microservices (web gateway, orders API, payments) with injected code/dependency flaws
+  agent: app-builder
+  deps: [T00]
+  inputs: [docs/architecture.md, AGENTS.md]
+  outputs: [product/demo-app/services/*, product/demo-app/injected-flaws.yaml]
+  deliverables: [product/demo-app/injected-flaws.yaml]
+  gate: [python -m compileall -q product/demo-app/services]
+  budget: 70000
+  owner: mohamed
+- id: T02
+  phase: 1-demo-app
+  title: Dockerfiles + Kubernetes manifests (kind) with injected misconfigurations
+  agent: app-builder
+  deps: [T01]
+  inputs: [docs/architecture.md, product/demo-app/injected-flaws.yaml]
+  outputs: [product/demo-app/services/*/Dockerfile, product/demo-app/k8s/*, product/demo-app/injected-flaws.yaml]
+  deliverables: [product/demo-app/k8s/kustomization.yaml]
+  gate: [yamllint -d relaxed product/demo-app/k8s]
+  budget: 50000
+  owner: mohamed
+- id: T03
+  phase: 1-demo-app
+  title: Terraform (OpenTofu-compatible) with injected IaC flaws
+  agent: app-builder
+  model: cheap
+  deps: [T01]
+  inputs: [docs/architecture.md, product/demo-app/injected-flaws.yaml]
+  outputs: [product/demo-app/terraform/*, product/demo-app/injected-flaws.yaml]
+  deliverables: [product/demo-app/terraform/main.tf]
+  gate: [terraform fmt -check -recursive product/demo-app/terraform]
+  budget: 30000
+  owner: mohamed
+- id: T04
+  phase: 2-pipeline
+  title: Normalizer SARIF/JSON -> UnifiedFinding (pure python, fixtures, tests)
+  agent: pipeline-engineer
+  deps: [T00]
+  inputs: [contracts/finding.schema.json, docs/architecture.md]
+  outputs: [product/pipeline/normalizer/*]
+  deliverables: [product/pipeline/normalizer/normalize.py]
+  gate: [pytest -q product/pipeline/normalizer]
+  budget: 70000
+  owner: mohamed
+- id: T05
+  phase: 2-pipeline
+  title: GitHub Actions CI - Semgrep, Trivy, Gitleaks, Checkov, SARIF upload
+  agent: pipeline-engineer
+  deps: [T02, T03, T04]
+  inputs: [docs/architecture.md, product/pipeline/normalizer/normalize.py]
+  outputs: [.github/workflows/ci.yml, product/pipeline/*]
+  deliverables: [.github/workflows/ci.yml]
+  gate: [yamllint -d relaxed .github/workflows/ci.yml]
+  budget: 50000
+  owner: mohamed
+- id: T06
+  phase: 2-pipeline
+  title: SBOM (Syft), vuln scan (Grype), Cosign signing + verification step
+  agent: pipeline-engineer
+  deps: [T05]
+  inputs: [.github/workflows/ci.yml]
+  outputs: [.github/workflows/sbom-sign.yml, product/pipeline/sbom/*]
+  deliverables: [.github/workflows/sbom-sign.yml]
+  gate: [yamllint -d relaxed .github/workflows/sbom-sign.yml]
+  budget: 40000
+  owner: mohamed
+- id: T07
+  phase: 2-pipeline
+  title: DefectDojo docker compose + import script
+  agent: pipeline-engineer
+  model: cheap
+  deps: [T04]
+  inputs: [contracts/finding.schema.json]
+  outputs: [product/pipeline/defectdojo/*]
+  deliverables: [product/pipeline/defectdojo/docker-compose.yml]
+  gate: [docker compose -f product/pipeline/defectdojo/docker-compose.yml config]
+  budget: 30000
+  owner: mohamed
+- id: T08
+  phase: 3-ai-scoring
+  title: EPSS + CISA KEV snapshot loaders (offline cache) and asset-context file
+  agent: ml-engineer
+  model: cheap
+  deps: []
+  inputs: [contracts/scoring-spec.md]
+  outputs: [product/ai/scoring/data/*, product/ai/scoring/loaders.py, product/ai/scoring/tests/*]
+  deliverables: [product/ai/scoring/loaders.py]
+  gate: [pytest -q product/ai/scoring/tests]
+  budget: 40000
+  owner: marouani
+- id: T09
+  phase: 3-ai-scoring
+  title: Rule-based contextual scorer (baseline) + CLI + unit tests
+  agent: ml-engineer
+  deps: [T00, T08]
+  inputs: [contracts/scoring-spec.md, contracts/finding.schema.json, product/ai/scoring/loaders.py, contracts/fixtures/findings.sample.json]
+  outputs: [product/ai/scoring/*]
+  deliverables: [product/ai/scoring/score.py]
+  gate: [pytest -q product/ai/scoring/tests]
+  budget: 60000
+  owner: marouani
+- id: T10
+  phase: 3-ai-scoring
+  title: ML exploit-probability model (seeded, time split) integrated into scorer
+  agent: ml-engineer
+  deps: [T09]
+  inputs: [contracts/scoring-spec.md, product/ai/scoring/score.py]
+  outputs: [product/ai/scoring/*]
+  deliverables: [product/ai/scoring/train.py]
+  gate: [pytest -q product/ai/scoring/tests]
+  budget: 80000
+  owner: marouani
+- id: T11
+  phase: 3-ai-scoring
+  title: Benchmark contextual vs CVSS-only (recall@k, NDCG, noise reduction) -> JSON
+  agent: ml-engineer
+  deps: [T10, T01]
+  inputs: [contracts/scoring-spec.md, product/demo-app/injected-flaws.yaml, product/ai/scoring/score.py]
+  outputs: [product/eval/*]
+  deliverables: [product/eval/benchmark_scoring.py]
+  gate: [python product/eval/benchmark_scoring.py --offline]
+  budget: 50000
+  owner: mariem
+- id: T12
+  phase: 4-remediation
+  title: Guardrails - package existence (anti-slopsquatting), secret redaction, diff limits
+  agent: remediation-engineer
+  deps: []
+  inputs: [docs/project-brief.md, contracts/finding.schema.json, contracts/fixtures/findings.sample.json]
+  outputs: [product/ai/remediation/guardrails/*]
+  deliverables: [product/ai/remediation/guardrails/packages.py, product/ai/remediation/guardrails/redact.py]
+  gate: [pytest -q product/ai/remediation/guardrails]
+  budget: 60000
+  owner: marouani
+- id: T13
+  phase: 4-remediation
+  title: LLM remediation agent (mockable client) generating patches + PR body
+  agent: remediation-engineer
+  deps: [T09, T12]
+  inputs: [docs/architecture.md, product/ai/remediation/guardrails/packages.py, product/ai/remediation/guardrails/redact.py]
+  outputs: [product/ai/remediation/*]
+  deliverables: [product/ai/remediation/agent.py]
+  gate: [pytest -q product/ai/remediation]
+  budget: 80000
+  owner: marouani
+- id: T14
+  phase: 4-remediation
+  title: PR workflow - open PR, re-run pipeline, merge only on green (workflow + script)
+  agent: remediation-engineer
+  model: cheap
+  deps: [T13, T05]
+  inputs: [product/ai/remediation/agent.py, .github/workflows/ci.yml]
+  outputs: [.github/workflows/remediation-pr.yml, product/ai/remediation/pr/*]
+  deliverables: [.github/workflows/remediation-pr.yml]
+  gate: [yamllint -d relaxed .github/workflows/remediation-pr.yml]
+  budget: 40000
+  owner: marouani
+- id: T15
+  phase: 5-policy
+  title: Rego CI gate + Conftest tests (pass/fail fixtures)
+  agent: policy-engineer
+  deps: [T00]
+  inputs: [contracts/finding.schema.json, docs/architecture.md, contracts/fixtures/findings.sample.json]
+  outputs: [product/policies/ci-gate/*]
+  deliverables: [product/policies/ci-gate/gate.rego]
+  gate: [opa test product/policies/ci-gate]
+  budget: 50000
+  owner: mariem
+- id: T16
+  phase: 5-policy
+  title: Kyverno admission policies + time-boxed exception workflow
+  agent: policy-engineer
+  deps: [T02]
+  inputs: [docs/architecture.md]
+  outputs: [product/policies/admission/*, product/policies/exceptions/*]
+  deliverables: [product/policies/exceptions/exceptions.yaml]
+  gate: [yamllint -d relaxed product/policies]
+  budget: 50000
+  owner: mariem
+- id: T17
+  phase: 5-policy
+  title: Block-then-allow demo script
+  agent: policy-engineer
+  model: cheap
+  deps: [T15, T16]
+  inputs: [product/policies/ci-gate/gate.rego, product/policies/exceptions/exceptions.yaml]
+  outputs: [product/policies/demo/*]
+  deliverables: [product/policies/demo/demo.sh]
+  gate: [shellcheck product/policies/demo/demo.sh]
+  budget: 25000
+  owner: mariem
+- id: T18
+  phase: 6-dashboard
+  title: Prometheus exporter + Grafana dashboard + seed data
+  agent: dashboard-dev
+  deps: [T00]
+  inputs: [contracts/finding.schema.json, contracts/fixtures/findings.sample.json]
+  outputs: [product/dashboard/*]
+  deliverables: [product/dashboard/docker-compose.yml, product/dashboard/grafana/dashboard.json]
+  gate: [docker compose -f product/dashboard/docker-compose.yml config, pytest -q product/dashboard]
+  budget: 60000
+  owner: mariem
+- id: T19
+  phase: 7-evaluation
+  title: Evaluation harness - noise reduction, MTTR, fix acceptance, build overhead
+  agent: evaluator
+  deps: [T11, T14, T18]
+  inputs: [product/eval/benchmark_scoring.py]
+  outputs: [product/eval/*]
+  deliverables: [product/eval/run_all.py]
+  gate: [python product/eval/run_all.py --offline]
+  budget: 40000
+  owner: mariem
+- id: T20
+  phase: 7-evaluation
+  title: Cross-review of Mohamed's platform work (pipeline, policies) - diff-only
+  agent: reviewer
+  deps: [T06, T17]
+  inputs: [.github/workflows/ci.yml, product/policies/ci-gate/gate.rego, product/pipeline/normalizer/normalize.py]
+  outputs: [board/reviews/review-of-mohamed.md]
+  deliverables: [board/reviews/review-of-mohamed.md]
+  gate: []
+  budget: 25000
+  owner: marouani
+- id: T21
+  phase: 8-report
+  title: 'Rapport partie A: contexte, architecture, pipeline CI/CD, policies'
+  agent: doc-writer
+  deps: [T17, T20]
+  inputs: [docs/architecture.md, docs/project-brief.md, board/handoffs/T05.md, board/handoffs/T16.md]
+  outputs: [product/report/partie-a.md]
+  deliverables: [product/report/partie-a.md]
+  gate: []
+  budget: 60000
+  owner: mohamed
+- id: T22
+  phase: 8-report
+  title: Fusion du rapport + script de démo et plan de soutenance
+  agent: doc-writer
+  deps: [T21, T24]
+  inputs: [product/report/partie-a.md, product/report/partie-b.md]
+  outputs: [product/report/rapport.md, product/report/demo-script.md]
+  deliverables: [product/report/rapport.md, product/report/demo-script.md]
+  gate: []
+  budget: 25000
+  owner: mohamed
+- id: T23
+  phase: 7-evaluation
+  title: Cross-review of Marouani's AI work (scoring, remediation, guardrails) - diff-only
+  agent: reviewer
+  owner: mariem
+  deps: [T10, T13]
+  inputs: [product/ai/remediation/agent.py, product/ai/scoring/score.py, product/ai/remediation/guardrails/packages.py]
+  outputs: [board/reviews/review-of-marouani.md]
+  deliverables: [board/reviews/review-of-marouani.md]
+  gate: []
+  budget: 25000
+- id: T24
+  phase: 8-report
+  title: 'Rapport partie B: scoring, remédiation, évaluation chiffrée, risques de l''IA'
+  agent: doc-writer
+  owner: mariem
+  deps: [T19, T23]
+  inputs: [docs/architecture.md, board/handoffs/T11.md, board/handoffs/T13.md, board/handoffs/T19.md]
+  outputs: [product/report/partie-b.md]
+  deliverables: [product/report/partie-b.md]
+  gate: []
+  budget: 45000

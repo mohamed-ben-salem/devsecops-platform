@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pds015/finding.schema.json",
+  "title": "UnifiedFinding",
+  "description": "One normalised finding from any scanner. Enrichment fields are filled by the scoring engine.",
+  "type": "object",
+  "required": ["id", "tool", "category", "severity", "service", "fingerprint", "message"],
+  "properties": {
+    "id": {"type": "string"},
+    "fingerprint": {"type": "string", "description": "Stable hash of tool+rule+location+package; used for dedup and MTTR tracking"},
+    "tool": {"enum": ["semgrep", "trivy", "grype", "gitleaks", "checkov", "other"]},
+    "category": {"enum": ["sast", "sca", "secret", "iac", "container", "k8s"]},
+    "rule_id": {"type": "string"},
+    "severity": {"enum": ["critical", "high", "medium", "low", "info"]},
+    "message": {"type": "string"},
+    "service": {"type": "string", "description": "Microservice name or 'infra'"},
+    "file": {"type": "string"},
+    "line": {"type": "integer", "minimum": 0},
+    "cve": {"type": ["string", "null"], "pattern": "^CVE-\\d{4}-\\d{4,}$"},
+    "cwe": {"type": ["string", "null"]},
+    "cvss": {"type": ["number", "null"], "minimum": 0, "maximum": 10},
+    "package": {"type": ["string", "null"]},
+    "installed_version": {"type": ["string", "null"]},
+    "fixed_version": {"type": ["string", "null"]},
+    "first_seen": {"type": "string", "format": "date-time"},
+    "resolved_at": {"type": ["string", "null"], "format": "date-time"},
+    "enrichment": {
+      "type": "object",
+      "properties": {
+        "epss": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "in_kev": {"type": "boolean"},
+        "exposure": {"enum": ["internet", "internal", "none"]},
+        "asset_criticality": {"type": "integer", "minimum": 1, "maximum": 5},
+        "reachable": {"enum": [true, false, "unknown"]},
+        "priority_score": {"type": "number", "minimum": 0, "maximum": 100},
+        "priority": {"enum": ["critical", "high", "medium", "low"]},
+        "explanation": {"type": "array", "items": {"type": "string"}, "description": "Top contributing factors, for auditability"}
+      }
+    }
+  }
+}
