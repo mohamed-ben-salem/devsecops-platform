@@ -2,6 +2,8 @@
 # State lives in board/state/<id>.json (one file per task => no git conflicts).
 # agent: .opencode/agents/<agent>.md | model: optional tier override (strong|default|cheap)
 # outputs: globs the agent may write (must never overlap across owners) | deliverables: files that MUST exist
+# helpers: optional list of other team ids allowed to edit this task too (shared task; owner stays accountable)
+# Transfer a ticket/task with `python orchestrator/factory.py claim PDS-nnn [--force]` (small PR).
 # gate: deterministic check (no LLM) | approvers: every listed person must `factory.py approve <id>`
 tasks:
 - id: T00

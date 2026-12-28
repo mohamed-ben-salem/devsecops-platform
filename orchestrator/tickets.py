@@ -47,6 +47,8 @@ def load() -> tuple[dict, list[dict]]:
         t["deps"] = sorted(set(deps))
         t["agent"] = bt["agent"] if bt else None
         t["deliverables"] = bt["deliverables"] if bt else []
+        h = (bt or {}).get("helpers") or []
+        t["helpers"] = h if isinstance(h, list) else []
     return raw["epics"], raw["tickets"]
 
 

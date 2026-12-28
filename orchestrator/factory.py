@@ -7,12 +7,13 @@ Identity: --me NAME | env FACTORY_USER | file .factory-user  (names: see `team:`
   factory.py check                  validate backlog: owners, ownership overlaps, deps, cycles (CI runs this)
   factory.py run --dry-run          what would run + context size, 0 tokens
   factory.py run [--task T01 | --limit N]   run MY tasks only; one git branch per task
-  factory.py guard [--base origin/main] [--actor GITHUB_LOGIN]   fail if a PR touches another owner's paths
+  factory.py guard [--base origin/main] [--actor GITHUB_LOGIN]   ownership check of a PR (mode: factory.yaml guard.mode)
   factory.py approve T00 | reset T01 | report
 
 Tickets + branches (Jira-like board, see board/tickets.yaml):
   factory.py tickets [--mine | --user mariem] [--status in_review]   list tickets
   factory.py start PDS-009          create branch feature/PDS-009-... from origin/develop, ticket -> In Progress
+  factory.py claim PDS-009 [PDS-010 ...] [--force]  transfer ticket(s) + task(s) to me on a claim/... branch (small PR)
   factory.py ship [PDS-009] [-m MSG]  show the changes, ASK YOU, then commit + push, ticket -> In Review
                                     (the pull request into develop is opened by hand)
   factory.py done PDS-009           another teammate confirms a merged ticket (normally detected from git)
@@ -28,6 +29,7 @@ import time
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import gitx  # noqa: E402
 import shipping  # noqa: E402
 import tickets as tk  # noqa: E402
 from budget import Budget  # noqa: E402
@@ -38,6 +40,7 @@ BOARD = ROOT / "board"
 STATE_D, APPR, STATUS_F, HAND = BOARD / "state", BOARD / "approvals", BOARD / "status.md", BOARD / "handoffs"
 ME = None  # set in main()
 _T: dict = {}
+GUARD_MODE = (CFG.get("guard") or {}).get("mode", "smart")  # strict | smart | warn
 
 
 
@@ -291,7 +294,7 @@ def render_status(ts, s, mine=False):
     rd = {t["id"] for t in ready(ts, s)}
     lines = ["# Factory status (generated, untracked; run `git pull` first)", ""]
     for t in ts:
-        if mine and t["owner"] != ME:
+        if mine and not can_edit(t, ME):
             continue
         v = st(s, t["id"])
         tag = "READY" if t["id"] in rd else (wait_on(t, s) if v == "todo" else v.upper())
@@ -315,6 +318,13 @@ def graph_errors(ts) -> tuple[list[str], list[str]]:
         i = t["id"]
         if t.get("owner") not in team:
             errs.append(f"{i}: owner must be one of {sorted(team)}")
+        if t.get("helpers") is not None and not isinstance(t["helpers"], list):
+            errs.append(f"{i}: helpers must be a list of team ids")
+        for h in helpers_of(t):
+            if h not in team:
+                errs.append(f"{i}: helper '{h}' must be one of {sorted(team)}")
+            elif h == t.get("owner"):
+                errs.append(f"{i}: helper '{h}' is already the owner")
         for d in t["deps"]:
             if d not in ids:
                 errs.append(f"{i}: unknown dep {d}")
@@ -328,9 +338,10 @@ def graph_errors(ts) -> tuple[list[str], list[str]]:
                 errs.append(f"{i}: unknown approver {u}")
         if not t.get("gate"):
             warns.append(f"{i}: no gate (output unverified)")
-    for a in ts:  # two different owners must never be able to write the same path
+    people = {t["id"]: {t["owner"], *helpers_of(t)} for t in ts}
+    for a in ts:  # different owners may overlap only on shared tasks (same owner, or a helper links them)
         for b in ts:
-            if a["id"] < b["id"] and a["owner"] != b["owner"]:
+            if a["id"] < b["id"] and a["owner"] != b["owner"] and not (people[a["id"]] & people[b["id"]]):
                 for ga in a["outputs"]:
                     for gb in b["outputs"]:
                         if pre(ga).startswith(pre(gb)) or pre(gb).startswith(pre(ga)):
@@ -366,9 +377,12 @@ def cmd_check(ts):
 def cmd_plan(ts, s):
     for who in CFG["team"]:
         mine = [t for t in ts if t["owner"] == who]
+        helping = [t["id"] for t in ts if who in helpers_of(t)]
         print(f"\n{who} ({CFG['team'][who]['name']}): {len(mine)} tasks, budget {sum(t.get('budget', 0) for t in mine):,} wtok")
         for t in mine:
             print(f"  {t['id']} {t['phase']:<16} {t['title'][:64]}")
+        if helping:
+            print(f"  helper on: {', '.join(helping)}")
     print("\nCross-person dependencies (sync points):")
     for t in ts:
         for d in t["deps"]:
@@ -381,8 +395,9 @@ def cmd_run(a, ts, s):
     by = {t["id"]: t for t in ts}
     if a.task:
         t = by.get(a.task) or sys.exit(f"unknown task {a.task}")
-        if t["owner"] != ME:
-            sys.exit(f"{a.task} belongs to {t['owner']}, not {ME}. Ask them to run it (avoids conflicts).")
+        if not can_edit(t, ME):
+            sys.exit(f"{a.task} belongs to {t['owner']}, not {ME}. Ask them to run it, or claim the ticket "
+                     f"(factory.py claim) / add yourself as helper in board/backlog.yaml.")
         if st(s, a.task) == "done":
             sys.exit("already done (use reset)")
         unmet = [d for d in t["deps"] if st(s, d) != "done"]
@@ -390,7 +405,7 @@ def cmd_run(a, ts, s):
             sys.exit(f"dependencies not done: {unmet}. `git pull` to fetch your teammates' state, or wait.")
         todo = [t]
     else:
-        todo = [t for t in ready(ts, s) if t["owner"] == ME][: a.limit]
+        todo = [t for t in ready(ts, s) if can_edit(t, ME)][: a.limit]
     if todo and use_git(a) and len(todo) > 1 and not a.dry_run:
         print("git automation: one ticket per run (ship it before the next one). Running only", todo[0]["id"])
         todo = todo[:1]
@@ -416,10 +431,33 @@ def cmd_run(a, ts, s):
     render_status(ts, s, mine=True)
 
 
+def helpers_of(t) -> list:
+    h = t.get("helpers") or []
+    return h if isinstance(h, list) else []
+
+
+def can_edit(t, me) -> bool:
+    """True if `me` is the task owner or one of its declared helpers."""
+    return me == t["owner"] or me in helpers_of(t)
+
+
 def violations(files, me, ts) -> list[str]:
+    """Files covered by another teammate's outputs and not editable by me (strict ownership check)."""
     import fnmatch
-    hit = lambda f, who, neg=False: any(fnmatch.fnmatch(f, g) for t in ts if (t["owner"] == who) != neg for g in t["outputs"])
-    return [f for f in files if not hit(f, me) and hit(f, me, neg=True)]
+    hit = lambda f, ok: any(fnmatch.fnmatch(f, g) for t in ts if ok(t) for g in t["outputs"])
+    return [f for f in files if not hit(f, lambda t: can_edit(t, me)) and hit(f, lambda t: not can_edit(t, me))]
+
+
+def classify(files, me, ts, is_new=lambda p: False, mode=None) -> tuple[list[str], list[str]]:
+    """-> (violations, warnings). strict: any other-owner file fails. smart: only existing other-owner files fail,
+    new files warn. warn: everything is a warning, nothing fails."""
+    other = violations(files, me, ts)
+    mode = mode or GUARD_MODE
+    if mode == "strict":
+        return other, []
+    if mode == "warn":
+        return [], other
+    return [f for f in other if not is_new(f)], [f for f in other if is_new(f)]
 
 
 def cmd_tickets(a):
@@ -435,20 +473,28 @@ def cmd_tickets(a):
 
 
 def cmd_guard(a, ts):
-    """PR guard: a person may only change files covered by THEIR tasks' outputs (+ board/ state)."""
+    """PR guard: files covered by another teammate's task outputs. strict: all fail. smart: new files only warn."""
     me = ME or next((k for k, v in CFG["team"].items() if a.actor and v.get("github") == a.actor), None)
     if not me:
         print(f"guard: actor '{a.actor}' not in team.github, skipping"); return
-    code, out = run_cmd(f"git diff --name-only {a.base}...HEAD")
+    code, out = run_cmd(f"git diff --name-status {a.base}...HEAD")
     if code != 0:
         sys.exit(f"git diff failed: {out.strip()[:200]}")
-    files = out.split()
-    bad = violations(files, me, ts)
+    status = {}
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 2 and parts[-1]:
+            status[parts[-1]] = parts[0][:1]  # A=added, M=modified, D=deleted, R=renamed (new path)
+    files = list(status)
+    new = {f for f, s in status.items() if s == "A"}
+    bad, warns = classify(files, me, ts, is_new=lambda p: p in new)
     if any(f.startswith("contracts/") for f in files):
         print("note: contracts/ changed -> needs approval from ALL team members")
+    for f in warns:
+        print(f"WARN: {f} is a new file in another teammate's area (guard mode={GUARD_MODE}: allowed, coordinate in review)")
     for f in bad:
         print(f"VIOLATION: {f} belongs to another teammate")
-    print(f"guard({me}): {len(files)} files, {len(bad)} violation(s)")
+    print(f"guard({me}, mode={GUARD_MODE}): {len(files)} files, {len(bad)} violation(s), {len(warns)} warning(s)")
     sys.exit(1 if bad else 0)
 
 
@@ -484,6 +530,7 @@ def main():
     r.add_argument("--no-git", action="store_true")
     tl = sp.add_parser("tickets"); tl.add_argument("--mine", action="store_true"); tl.add_argument("--user"); tl.add_argument("--status")
     stt = sp.add_parser("start"); stt.add_argument("key"); stt.add_argument("--force", action="store_true")
+    cl = sp.add_parser("claim"); cl.add_argument("keys", nargs="+"); cl.add_argument("--force", action="store_true")
     sh = sp.add_parser("ship"); sh.add_argument("key", nargs="?"); sh.add_argument("-m", "--message")
     sp.add_parser("done").add_argument("key")
     d = sp.add_parser("dashboard"); d.add_argument("--port", type=int); d.add_argument("--no-open", action="store_true")
@@ -493,7 +540,7 @@ def main():
     a = p.parse_args()
     ME = who_am_i(a)
     ts, s = tasks(), state()
-    if a.c in ("run", "approve", "reset", "start", "ship", "done") and not ME:
+    if a.c in ("run", "approve", "reset", "start", "claim", "ship", "done") and not ME:
         sys.exit(f"who are you? use --me {'|'.join(CFG['team'])}, export FACTORY_USER, or `echo {next(iter(CFG['team']))} > .factory-user`")
     if a.c == "status":
         print(render_status(ts, s, mine=a.mine and bool(ME)))
@@ -513,9 +560,14 @@ def main():
         cmd_tickets(a)
     elif a.c == "start":
         shipping.start(a.key, ME, a.force); snapshot()
+    elif a.c == "claim":
+        shipping.claim(a.keys, ME, a.force, lambda: graph_errors(tasks())[0] + tk.validate(tasks())); snapshot()
     elif a.c == "ship":
+        def ship_check(files):
+            xy = {p: x for x, p in gitx.porcelain()}
+            return classify(files, ME, ts, is_new=lambda p: xy.get(p) == "??")
         if shipping.ship(a.key, ME, lambda t: pathspecs(_T[t["task"]]) if t.get("task") else None,
-                         lambda files: violations(files, ME, ts), lambda t: st(s, t["task"]) if t.get("task") else None, a.message):
+                         ship_check, lambda t: st(s, t["task"]) if t.get("task") else None, a.message):
             snapshot()
     elif a.c == "done":
         shipping.done(a.key, ME); snapshot()
@@ -535,8 +587,8 @@ def main():
             tk.set_status(t_, "done", ME, "approved by " + " and ".join(t["approvers"])); snapshot()
         print(render_status(ts, s))
     elif a.c == "reset":
-        if _T[a.id]["owner"] != ME:
-            sys.exit("only the owner can reset a task")
+        if not can_edit(_T[a.id], ME):
+            sys.exit("only the owner or a helper can reset a task")
         (STATE_D / f"{a.id}.json").unlink(missing_ok=True)
         for f in APPR.glob(f"{a.id}.*"):
             f.unlink()

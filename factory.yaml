@@ -8,6 +8,8 @@ git:                         # branch automation (commit + push always need a hu
   remote: origin
   base: develop              # every feature branch starts from origin/develop; PRs target develop (opened by hand)
   branch_prefix: feature     # -> feature/PDS-001-architecture-adrs-and-repository-layout
+guard:                       # ownership check on PRs and ship
+  mode: smart                # strict: any teammate path fails | smart: only existing teammate files fail (new files warn) | warn: report only
 dashboard:
   port: 8765
   poll_seconds: 3            # browser refresh rate (cheap: served from a cache)

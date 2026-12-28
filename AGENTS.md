@@ -12,10 +12,10 @@ Factory (this repo root) builds it through specialised agents, coordinated by `b
 6. Stuck after 2 attempts -> finish with status=blocked and the exact blocker. Do not loop.
 
 ## Team rules (3 people, enforced by tooling)
-- Each task has one `owner`; you act for that owner only and write ONLY inside the task's `outputs`.
-- Stay inside your task's `outputs` unless the human explicitly asks for a shared-file change (`contracts/`, `factory.yaml`, `board/`, another member's folders). Need a change? Say so in the handoff.
+- Each task has one primary `owner`; a shared task may list `helpers`. Act only on tasks where you are owner or helper, and write ONLY inside that task's `outputs`.
+- To take over a teammate's ticket, the human runs `factory.py claim PDS-nnn` (small PR) first. Need a shared-file change (`contracts/`, `factory.yaml`, `board/`)? Ask the human; say so in the handoff.
 - Build against `contracts/fixtures/` when another member's component is not merged yet.
-- Git: the factory creates the branch (`factory.py start`). NEVER run `git commit` / `git push`: the human does it with `factory.py ship` and types "yes".
+- Git: the factory creates the branch (`factory.py start`). `git commit` / `git push` require explicit human approval at the prompt; prefer `factory.py ship` where the human types "yes".
 
 ## Conventions
 - Code, comments, commit messages: English. Final report/slides: French.
