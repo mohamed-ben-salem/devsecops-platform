@@ -12,7 +12,7 @@ AI-augmented DevSecOps platform: contextual vulnerability prioritisation, LLM re
 25 tasks, 8 phases, 11 agents, **3 owners** — Mohamed, Yassine and Mariem (`board/backlog.yaml`). See `COLLAB.md` (no-conflict rules) and `docs/team-plan.md` (who does what, week by week). Each task declares inputs, allowed outputs, required deliverables and a gate.
 
 ## Two ways to run it
-**A. OpenCode (default; `.opencode/` agents).** Open the folder with `opencode` after exporting `OPENCODE_MODEL=provider/model` (the `model` in `opencode.json` reads `"{env:OPENCODE_MODEL}"`; any registered free model is fine, e.g. `opencode/deepseek-v4.1-flash-free`). `AGENTS.md` is the project constitution; `docs/project-brief.md` is loaded as an extra instruction. Agents live in `.opencode/agents/` (shared by OpenCode and the Python orchestrator) and slash commands in `.opencode/commands/`: `/factory-status`, `/factory-board`, `/factory-next`, `/factory-ship`. One `/factory-next` = one ready ticket of your `.factory-user` (mohamed, marouani/yassine or mariem); the right subagent does the work and stops before git. Review the uncommitted files, then run `python orchestrator/factory.py ship` yourself in a terminal and type **yes**. `opencode.json` limits shell commands to `agent_allowed_commands` from `factory.yaml` and allows file edits; the factory team rules still apply.
+**A. OpenCode (default; `.opencode/` agents).** Open the folder with `opencode` after exporting `OPENCODE_MODEL=provider/model` (the `model` in `opencode.json` reads `"{env:OPENCODE_MODEL}"`; any registered free model is fine, e.g. `opencode/deepseek-v4.1-flash-free`). `AGENTS.md` is the project constitution; `docs/project-brief.md` is loaded as an extra instruction. Agents live in `.opencode/agents/` (shared by OpenCode and the Python orchestrator) and slash commands in `.opencode/commands/`: `/factory-status`, `/factory-board`, `/factory-next`, `/factory-ship`. One `/factory-next` = one ready ticket of your `.factory-user` (mohamed, marouani/yassine or mariem); the right subagent does the work and stops before git. Review the uncommitted files, then run `python orchestrator/factory.py ship` yourself in a terminal and type **yes**. `opencode.json` auto-allows the safe commands from `agent_allowed_commands` in `factory.yaml`, asks you before any other shell command (including `git commit` / `git push`), and allows file edits; the factory team rules still apply.
 
 **B. Python orchestrator (strict budgets, ledger, retries).**
 ```bash
@@ -26,7 +26,7 @@ python orchestrator/factory.py approve T00
 python orchestrator/factory.py run                  # next ready task of yours (one ticket per run; then `ship`)
 python orchestrator/factory.py report               # token ledger
 ```
-Offline self-tests: `python tests/test_orchestrator.py` and `python tests/test_tickets.py`. CI (`factory-check`) runs `check`, the self-test and `guard` on every PR.
+Offline self-tests: `python tests/test_orchestrator.py`, `python tests/test_flex.py` and `python tests/test_tickets.py` (Linux/macOS). CI (`factory-check`) runs `check`, the self-tests and `guard` on every PR.
 
 ## Tickets, branches and the live board (Jira-like)
 29 tickets (`PDS-001` ... `PDS-029`, details and acceptance criteria in `board/tickets.yaml`) are split between **Mohamed**, **Yassine** and **Mariem**.
@@ -35,12 +35,13 @@ Status flow: **To Do -> In Progress -> In Review -> Done**. The factory moves ti
 | You do | The factory does |
 |---|---|
 | `factory.py start PDS-009` | creates `feature/PDS-009-<slug>` from `origin/develop`, ticket -> **In Progress** |
+| `factory.py claim PDS-009 [PDS-010 ...] [--force]` | transfers ticket(s) + task(s) to you on a `claim/...` branch (small PR; teammate review = approval) |
 | `factory.py run --task T08` | runs the agent on that branch, leaves the work **uncommitted** for you to review |
 | `factory.py ship` | lists every file, asks **yes/no**; on yes: commit + push the branch, ticket -> **In Review** |
 | open the PR into `develop` on GitHub | (manual on purpose) |
 | another teammate merges the PR | ticket -> **Done**, detected from `develop` |
 
-Nothing is committed or pushed without your typed `yes`; `ship` refuses to run without a human at a terminal, and refuses files that belong to another teammate.
+Nothing is committed or pushed without your typed `yes`; `ship` refuses to run without a human at a terminal. Ownership guard (`guard.mode` in `factory.yaml`): `smart` (default) refuses changes to **existing** teammate files but only warns on **new** files in another member's area; `strict` refuses any teammate path; `warn` reports only. Shared tasks can declare `helpers: [id]`; to take over a ticket, use `claim` instead of editing someone else's folder. Waiting on dependencies? Start with `factory.py start PDS-nnn --force` and build against `contracts/fixtures/`.
 ```bash
 python orchestrator/factory.py dashboard            # http://127.0.0.1:8765, live, filters: Everyone / My tickets / Mohamed / Yassine / Mariem
 python orchestrator/factory.py tickets --user mariem

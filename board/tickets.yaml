@@ -2,6 +2,7 @@
 # key      PDS-nnn (unique). Branch name = feature/<key>-<slug>.
 # task     id in backlog.yaml that the factory agent runs for this ticket (null = manual ticket, no agent).
 # assignee must equal the owner of the linked task (checked by `factory.py check`).
+# Transfer a ticket to another member with `factory.py claim PDS-nnn` (edits this file + backlog on a claim/... branch).
 # depends  extra ticket keys (dependencies of the linked task are added automatically).
 # Status is NOT stored here: it lives in board/tickets-state/<key>.json (one file per ticket, written by the factory only).
 epics:

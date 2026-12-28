@@ -36,7 +36,7 @@ def fx(cwd, me, *args, answer=None):
 
 
 def clone_tree(dst):
-    skip = shutil.ignore_patterns(".git", "__pycache__", "tickets-state", "ledger-*", "status.md", "_tmp")
+    skip = shutil.ignore_patterns(".git", ".venv", "__pycache__", "tickets-state", "ledger-*", "status.md", "_tmp")
     shutil.copytree(SRC, dst, ignore=lambda d, names: set(skip(d, names)) | ({"dashboard.html"} if d.endswith("board") else set()))
 
 
@@ -98,14 +98,15 @@ def main():
         sh(b, "git", "fetch", "-q")
         assert "Done" in fx(b, "yassine", "tickets", "--user", "mohamed")[1].split("PDS-026")[1].splitlines()[0]
 
-        # 6. ownership guard on ship: Yassine edits Mohamed's docs/ and Mariem's policies/ and tries to ship his own manual ticket
+        # 6. smart guard on ship: editing Mohamed's EXISTING doc is refused; a NEW file in Mariem's area only warns
         sh(b, "git", "pull", "-q", "origin", "develop")
         assert fx(b, "yassine", "start", "PDS-028")[0] == 0
-        (b / "docs").mkdir(exist_ok=True); (b / "docs/architecture.md").write_text("oops\n")
+        (b / "docs/project-brief.md").write_text("oops\n")
         (b / "product/policies/ci-gate").mkdir(parents=True, exist_ok=True)
         (b / "product/policies/ci-gate/gate.rego").write_text("package oops\n")
         code, out = fx(b, "yassine", "ship", answer="yes")
         assert code != 0 and "belong to another teammate" in out, out
+        assert "warning" in out and "ci-gate/gate.rego" in out, out
         print("ticket workflow tests ok")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
