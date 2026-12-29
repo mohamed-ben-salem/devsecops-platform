@@ -236,7 +236,7 @@ python orchestrator/factory.py ship -m "PDS-009: add scoring loader"</code></pre
       <tr><td><code>run</code> · <code>run --task T08</code> · <code>run --limit 1</code> · <code>run --all</code> · <code>run --dry-run</code> · <code>run --no-git</code></td><td>Runs the Python orchestrator agent loop on your ready task(s) (needs <code>ANTHROPIC_API_KEY</code>; tiers in <code>factory.yaml</code>). Leaves work uncommitted. <code>--dry-run</code> shows model + context size, costs 0 tokens; <code>--no-git</code> skips branch automation.</td></tr>
       <tr><td><code>ship</code> · <code>ship PDS-nnn</code> · <code>ship -m "message"</code></td><td>Lists changed files, asks <b>yes/no</b>, then commits + pushes the ticket branch, ticket → In Review, prints the PR link. Human-only.</td></tr>
       <tr><td><code>done PDS-nnn</code></td><td>Reviewer confirms a merged PR (normally detected automatically from <code>develop</code>); ticket → Done.</td></tr>
-      <tr><td><code>approve T00</code></td><td>Approves a task that lists <code>approvers</code> (e.g. T00: <b>one</b> approval from any listed member is enough).</td></tr>
+      <tr><td><code>approve T00</code></td><td>Manual approval for a task that lists <code>approvers</code> (one listed member is enough). Merging the ticket PR into <code>develop</code> also auto-approves it.</td></tr>
       <tr><td><code>reset T00</code></td><td>Owner/helper clears a task's state + approvals and sends its ticket back to To Do (use with care).</td></tr>
       <tr><td><code>guard</code> · <code>guard --base origin/develop --actor GITHUB_LOGIN</code></td><td>Ownership check of a PR diff (CI runs this in <code>factory-check</code>); mode from <code>factory.yaml guard.mode</code>.</td></tr>
       <tr><td><code>dashboard</code> · <code>dashboard --port 9000</code> · <code>dashboard --no-open</code> · <code>dashboard --build</code></td><td>Live board at <code>http://127.0.0.1:8765</code>, or write the standalone snapshot <code>board/dashboard.html</code>.</td></tr>
@@ -261,16 +261,16 @@ opencode
 
 <section id="t00">
   <h2><span class="n">8</span> Special case: T00 approval (PDS-001)</h2>
-  <p class="lead">T00 (architecture + ADRs) needs <b>one</b> approval from any team member before dependent tickets unlock.</p>
+  <p class="lead">T00 (architecture + ADRs) is approved automatically when its ticket PR is merged into <code>develop</code>; a manual approval by any one team member also works.</p>
   <ol>
     <li>Mohamed does T00 on <code>feature/PDS-001-...</code>, runs <code>ship</code> and opens the PR into <code>develop</code>.</li>
-    <li>Any one member reviews <code>docs/architecture.md</code> and <code>docs/adr.md</code>, then merges the PR.</li>
-    <li>On an up-to-date <code>develop</code>, that member runs:
+    <li>Any one member reviews <code>docs/architecture.md</code> and <code>docs/adr.md</code>, then merges the PR into <code>develop</code>.</li>
+    <li>Pull <code>develop</code>: the factory detects the merged PDS-001 commit and marks T00 <b>Done</b> automatically, so T01–T04 unlock without any extra approval PR.</li>
+    <li>Optional manual approval (same effect):
       <pre><code>git switch develop
 git pull --rebase
 python orchestrator/factory.py approve T00</code></pre>
-      This writes <code>board/approvals/T00.&lt;you&gt;</code>. Commit that approval file through a small PR into <code>develop</code>.</li>
-    <li>As soon as one approval file is on <code>develop</code>, T00 becomes <b>Done</b> and T01–T04 unlock.</li>
+      This writes <code>board/approvals/T00.&lt;you&gt;</code>; commit it through a small PR if you want an explicit approval record.</li>
   </ol>
 </section>
 

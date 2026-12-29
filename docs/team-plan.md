@@ -9,7 +9,7 @@ Split by area so the three tracks meet only at clean interfaces (finding schema,
 | Report | Partie A + final merge and demo script (T21, T22) | — | Partie B: results + AI risks (T24) |
 | Natural fit | CI/CD, infra, security tooling | ML, LLM | Policy-as-code, metrics, evaluation |
 
-Manual tickets: PDS-026 + PDS-027 (Mohamed), PDS-028 + PDS-029 (Yassine); PDS-001/T00 needs one approval from any team member.
+Manual tickets: PDS-026 + PDS-027 (Mohamed), PDS-028 + PDS-029 (Yassine); PDS-001/T00 needs one team member's approval (merging its PR auto-approves).
 Swap anything you like by editing `owner` in `board/backlog.yaml` and `assignee` in `board/tickets.yaml`, then run `python orchestrator/factory.py check`.
 
 ## Timeline (relative weeks)

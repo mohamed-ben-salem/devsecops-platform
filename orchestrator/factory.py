@@ -40,6 +40,7 @@ BOARD = ROOT / "board"
 STATE_D, APPR, STATUS_F, HAND = BOARD / "state", BOARD / "approvals", BOARD / "status.md", BOARD / "handoffs"
 ME = None  # set in main()
 _T: dict = {}
+_MERGED: dict | None = None
 GUARD_MODE = (CFG.get("guard") or {}).get("mode", "smart")  # strict | smart | warn
 
 
@@ -66,9 +67,17 @@ def save_state(s: dict):
 
 
 def approved(tid) -> bool:
-    """One approval from any listed approver is enough."""
+    """One approval from any listed approver, or the task's ticket PR already merged into base."""
     ap = _T.get(tid, {}).get("approvers", [])
-    return bool(ap) and any((APPR / f"{tid}.{u}").exists() for u in ap)
+    if not ap:
+        return False
+    if any((APPR / f"{tid}.{u}").exists() for u in ap):
+        return True
+    global _MERGED
+    if _MERGED is None:
+        _MERGED = tk.merged_keys()
+    t = ticket_of(tid)
+    return bool(t and t["key"] in _MERGED)
 
 
 def st(s, tid):

@@ -92,7 +92,7 @@ tickets:
   acceptance:
     - "docs/architecture.md contains a component diagram and the data flow from commit to deployment decision"
     - "docs/adr.md has one ADR per major choice (CI system, policy engine, ML model, cluster)"
-    - "At least one team member ran `factory.py approve T00`"
+    - "Merging the PDS-001 PR into develop auto-approves T00, or at least one team member ran `factory.py approve T00`"
     - "No contract in contracts/ was changed without a note in the ADR file"
 
 # ------------------------------------------------------------------ Demo application

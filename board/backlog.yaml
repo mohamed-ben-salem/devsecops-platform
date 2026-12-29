@@ -4,7 +4,7 @@
 # outputs: globs the agent may write (must never overlap across owners) | deliverables: files that MUST exist
 # helpers: optional list of other team ids allowed to edit this task too (shared task; owner stays accountable)
 # Transfer a ticket/task with `python orchestrator/factory.py claim PDS-nnn [--force]` (small PR).
-# gate: deterministic check (no LLM) | approvers: any ONE listed person can `factory.py approve <id>`
+# gate: deterministic check (no LLM) | approvers: any ONE listed person can `factory.py approve <id>`, or merging the ticket PR auto-approves it
 tasks:
 - id: T00
   phase: 0-foundations
