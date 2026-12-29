@@ -21,7 +21,7 @@ echo mohamed > .factory-user          # or marouani / mariem (each person, own A
 python orchestrator/factory.py status --mine
 python orchestrator/factory.py plan | check | guard
 python orchestrator/factory.py run --dry-run        # shows model + context size per task, costs nothing
-python orchestrator/factory.py run --task T00       # Mohamed runs the architect; ONE team member reviews docs/ and runs:
+python orchestrator/factory.py run --task T00       # Mohamed runs the architect; merging the PR auto-approves, or ONE member runs:
 python orchestrator/factory.py approve T00
 python orchestrator/factory.py run                  # next ready task of yours (one ticket per run; then `ship`)
 python orchestrator/factory.py report               # token ledger
@@ -62,7 +62,7 @@ python orchestrator/factory.py dashboard --build    # standalone board/dashboard
 | Hard caps: per task, per run, max turns, max output/turn; retry plan = same model, same model, then the strong tier once | factory.yaml |
 | Chain stops on first failure; retry prompt contains only the last 1500 chars of gate output | `cmd_run()` |
 | Sandbox: write only in `outputs`, allowlisted commands, no shell | tools.py |
-| One team member approves the architect output before anything is built on it (any listed approver suffices) | `approvers` |
+| One team member approves the architect output, or merging its ticket PR auto-approves it | `approvers` |
 | Run refuses a task whose dependencies aren't done, so no tokens are spent on a broken base | `cmd_run()` |
 Budget unit = weighted tokens (input + 1.25x cache-write + 0.1x cache-read + 5x output). Tune everything in `factory.yaml`.
 Extra savings you can switch on: run the evaluator/doc-writer through the Batch API (-50%), and use a local model for the LLM

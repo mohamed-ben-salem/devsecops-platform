@@ -62,17 +62,23 @@ def unit():
         "feature/PDS-001-architecture-adrs", ["PDS-001"], 3)
     assert tk.parse_pr_commit("PDS-002: demo app (#12)") == (None, ["PDS-002"], 12)
     assert tk.parse_pr_commit("chore: no pr here") == (None, [], None)
-    # one approval from any listed approver is enough
+    # one approval from any listed approver is enough; merging the ticket PR also auto-approves
     ap = pathlib.Path(tempfile.mkdtemp())
-    old_ap, old_t = factory.APPR, dict(factory._T)
+    old_ap, old_t, old_m, old_tk = factory.APPR, dict(factory._T), factory._MERGED, factory.ticket_of
     try:
         factory.APPR = ap
+        factory._MERGED = {}
+        factory.ticket_of = lambda tid: {"key": "PDS-999"} if tid == "TA" else None
         factory._T.clear(); factory._T["TA"] = {"approvers": ["mohamed", "marouani", "mariem"]}
         assert not factory.approved("TA")
         (ap / "TA.mariem").write_text("ok\n")
         assert factory.approved("TA"), "one approval should be enough"
+        (ap / "TA.mariem").unlink()
+        assert not factory.approved("TA"), "no approval yet -> not approved"
+        factory._MERGED = {"PDS-999": "2026-01-01T00:00:00Z"}
+        assert factory.approved("TA"), "merged ticket PR should auto-approve"
     finally:
-        factory.APPR, factory._T = old_ap, old_t
+        factory.APPR, factory._T, factory._MERGED, factory.ticket_of = old_ap, old_t, old_m, old_tk
         shutil.rmtree(ap, ignore_errors=True)
 
 
