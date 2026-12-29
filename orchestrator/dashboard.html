@@ -79,7 +79,12 @@ select.find{flex:none;min-width:0;max-width:210px}
 .card.waits{background:transparent;border-style:dashed}
 .card.blocked{border-color:var(--red)}
 .k{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.78rem}
+.kr{display:inline-flex;align-items:center;gap:6px}
 .key{font-weight:700;color:var(--mut)}
+.prlink{display:inline-flex;align-items:center;gap:3px;text-decoration:none;font-size:.72rem;font-weight:800;color:var(--blue);border:1.5px solid color-mix(in srgb,var(--blue) 35%,var(--line));background:color-mix(in srgb,var(--blue) 8%,transparent);border-radius:99px;padding:0 8px;white-space:nowrap}
+.prlink:hover{background:var(--blue);color:#fff;border-color:var(--blue)}
+.prlink.done{color:var(--mint);border-color:color-mix(in srgb,var(--mint) 45%,var(--line));background:color-mix(in srgb,var(--mint) 10%,transparent)}
+.prlink.done:hover{background:var(--mint);color:#fff;border-color:var(--mint)}
 .pri{font-weight:700;font-size:.74rem;display:inline-flex;align-items:center;gap:5px}
 .pri:before{content:"";width:8px;height:8px;border-radius:2px;background:var(--pc,var(--slate))}
 .p-Highest{--pc:var(--red)}.p-High{--pc:#ee8a1c}.p-Medium{--pc:var(--yel)}.p-Low{--pc:var(--blue)}
@@ -123,7 +128,10 @@ tr.r{cursor:pointer}tr.r:hover td{background:var(--panel2)}
 .cmd{display:flex;align-items:center;gap:10px;justify-content:space-between;background:#0b1020;color:#d7e2ff;border-radius:12px;padding:9px 12px;margin:7px 0;font-size:.8rem;overflow-x:auto}
 .cmd button{border:0;background:var(--blue);color:#fff;font-weight:700;border-radius:99px;padding:3px 12px;flex:none;font-size:.78rem}
 .cmd span{white-space:nowrap}
-.btn{display:inline-block;background:var(--blue);color:#fff;text-decoration:none;font-weight:700;border-radius:12px;padding:8px 14px;margin:6px 0}
+.btn{display:inline-block;background:var(--blue);color:#fff;text-decoration:none;font-weight:700;border-radius:12px;padding:8px 14px;margin:6px 6px 6px 0}
+.btn.alt{background:var(--panel);color:var(--ink);border:1.5px solid var(--line)}
+.btn.alt:hover{border-color:var(--blue)}
+.acts{display:flex;flex-wrap:wrap;margin:4px 0 2px}
 ul.ac{list-style:none;margin:0;padding:0}
 ul.ac li{display:flex;gap:10px;margin:7px 0;max-width:62ch}
 ul.ac li:before{content:"";flex:none;width:16px;height:16px;margin-top:3px;border:2px solid var(--line);border-radius:5px}
@@ -235,17 +243,30 @@ function renderChips(){
   document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===F.view))}
 
 /* ---------- board ---------- */
+const prHref=t=>t.pr_url||t.pulls_url||t.compare_url;
+function prTag(t){
+  if(!t||(t.status!=="in_review"&&!t.pr_url))return "";
+  const href=prHref(t);if(!href)return "";
+  const label=t.pr_num?`PR #${t.pr_num}`:"Review PR";
+  const tip=t.pr_url?`Open pull request #${t.pr_num} on GitHub`:"Open the pull request / review the changes on GitHub";
+  return `<a class="prlink${t.status==="done"?" done":""}" href="${esc(href)}" target="_blank" rel="noopener" title="${tip}">${label} <span aria-hidden="true">↗</span></a>`}
+function prButtons(t){
+  const b=[];
+  if(t.pr_url&&t.pr_num)b.push(`<a class="btn" href="${esc(t.pr_url)}" target="_blank" rel="noopener">Open pull request #${t.pr_num}</a>`);
+  else if(t.pulls_url)b.push(`<a class="btn" href="${esc(t.pulls_url)}" target="_blank" rel="noopener">Open pull request</a>`);
+  if(t.compare_url)b.push(`<a class="btn alt" href="${esc(t.compare_url)}" target="_blank" rel="noopener">Review changes / diff</a>`);
+  return b.length?`<div class="acts">${b.join("")}</div>`:""}
 const lock='<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a3.5 3.5 0 0 0-3.5 3.5V6H4a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-.5V4.5A3.5 3.5 0 0 0 8 1Zm-2 3.5a2 2 0 1 1 4 0V6H6V4.5Z"/></svg>';
 const warn='<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1 .8 14h14.4L8 1Zm-.8 5h1.6v4H7.2V6Zm0 5h1.6v1.6H7.2V11Z"/></svg>';
 function cardHTML(t){
   const oth=[...new Set(t.waiting_on.filter(d=>d.assignee!==t.assignee).map(d=>P(d.assignee).display))];
   const w=t.waiting_on.length&&t.status==="todo"?`<div class="flag">${lock}<span>Waiting on ${t.waiting_on.slice(0,2).map(d=>d.key).join(", ")}${t.waiting_on.length>2?" +"+(t.waiting_on.length-2):""}${oth.length?" · needs "+esc(oth.join(", ")):""}</span></div>`:"";
   const bl=t.blocked?`<div class="flag bad">${warn}Factory run blocked</div>`:"";
-  return `<div class="k"><span class="key">${t.key}</span><span class="pri p-${t.priority}">${t.priority}</span></div><h3>${esc(t.title)}</h3>
+  return `<div class="k"><span class="key">${t.key}</span><span class="kr">${prTag(t)}<span class="pri p-${t.priority}">${t.priority}</span></span></div><h3>${esc(t.title)}</h3>
   <div class="tags"><span class="tag ep">${esc(t.epic)}</span>${t.labels.slice(0,2).map(l=>`<span class="tag">${esc(l)}</span>`).join("")}</div>
   <div class="ft">${av(t.assignee)}<span>${esc(P(t.assignee).display)}</span><span class="pts" title="Story points">${t.points}</span></div>${w}${bl}`}
 function cardEl(t){
-  let el=cards.get(t.key);const sig=JSON.stringify([t.title,t.priority,t.status,t.waiting_on,t.blocked,t.points]);
+  let el=cards.get(t.key);const sig=JSON.stringify([t.title,t.priority,t.status,t.waiting_on,t.blocked,t.points,t.pr_num,t.pr_url,t.pulls_url,t.compare_url]);
   if(!el){el=document.createElement("article");el.tabIndex=0;el.setAttribute("role","button");el.dataset.k=t.key;cards.set(t.key,el)}
   if(el.dataset.sig!==sig){el.dataset.sig=sig;el.innerHTML=cardHTML(t)}
   el.className="card"+(t.waiting_on.length&&t.status==="todo"?" waits":"")+(t.blocked?" blocked":"")+(moved.has(t.key)?" moved":"");el.setAttribute("aria-label",`${t.key} ${t.title}`);return el}
@@ -263,8 +284,8 @@ function renderBoard(){
 function renderList(){
   const main=$("#main");main.dataset.v="list";
   const l=B.tickets.filter(vis).sort((a,b)=>a.key.localeCompare(b.key));
-  main.innerHTML=`<table><thead><tr><th>Key</th><th>Title</th><th>Status</th><th>Assignee</th><th>Priority</th><th>Epic</th><th>Pts</th></tr></thead><tbody>`+
-   (l.map(t=>`<tr class="r" data-k="${t.key}" tabindex="0"><td class="key">${t.key}</td><td>${esc(t.title)}</td><td><span class="pill s-${t.status}" style="--c:${scol(t.status)}">${LAB[t.status]}</span></td><td>${av(t.assignee)} ${esc(P(t.assignee).display)}</td><td><span class="pri p-${t.priority}">${t.priority}</span></td><td>${esc(t.epic)}</td><td>${t.points}</td></tr>`).join("")||`<tr><td colspan=7 class="empty">No tickets match these filters</td></tr>`)+`</tbody></table>`}
+  main.innerHTML=`<table><thead><tr><th>Key</th><th>Title</th><th>Status</th><th>PR</th><th>Assignee</th><th>Priority</th><th>Epic</th><th>Pts</th></tr></thead><tbody>`+
+   (l.map(t=>`<tr class="r" data-k="${t.key}" tabindex="0"><td class="key">${t.key}</td><td>${esc(t.title)}</td><td><span class="pill s-${t.status}" style="--c:${scol(t.status)}">${LAB[t.status]}</span></td><td>${prTag(t)||"<span style='color:var(--mut)'>—</span>"}</td><td>${av(t.assignee)} ${esc(P(t.assignee).display)}</td><td><span class="pri p-${t.priority}">${t.priority}</span></td><td>${esc(t.epic)}</td><td>${t.points}</td></tr>`).join("")||`<tr><td colspan=8 class="empty">No tickets match these filters</td></tr>`)+`</tbody></table>`}
 function renderFeed(){
   const main=$("#main");main.dataset.v="feed";
   const ev=B.activity.filter(e=>{const t=T(e.key);return t&&(F.who==="all"||t.assignee===F.who)});
@@ -276,8 +297,8 @@ const cmd=c=>`<div class="cmd mono"><span>${esc(c)}</span><button data-copy="${e
 function next(t){
   if(t.status==="todo")return (t.waiting_on.length?`<p>Waiting on ${t.waiting_on.map(d=>`<b>${d.key}</b> (${esc(P(d.assignee).display)})`).join(", ")}. You can still start with fixtures using <code>--force</code>.</p>`:"<p>Ready. This creates the branch from <code>"+esc(B.base)+"</code> and moves the ticket to In Progress.</p>")+cmd(`python orchestrator/factory.py start ${t.key}${t.waiting_on.length?" --force":""}`);
   if(t.status==="in_progress")return `<p>When the work is ready, ship it. The factory shows you every file and waits for your <b>yes</b> before it commits and pushes.</p>`+cmd(`python orchestrator/factory.py ship ${t.key}`);
-  if(t.status==="in_review")return `<p>Pushed. Open the pull request into <code>${esc(B.base)}</code> by hand and ask one of ${esc(Object.values(B.team).map(m=>m.display).filter(n=>n!==P(t.assignee).display).join(", "))} to review. The ticket turns Done when it is merged.</p>`+(t.pr_url?`<a class="btn" href="${esc(t.pr_url)}" target="_blank" rel="noopener">Open pull request</a>`:"");
-  return `<p>Merged into <code>${esc(B.base)}</code>.</p>`}
+  if(t.status==="in_review")return `<p>Pushed. Open the pull request into <code>${esc(B.base)}</code> by hand and ask one of ${esc(Object.values(B.team).map(m=>m.display).filter(n=>n!==P(t.assignee).display).join(", "))} to review. The ticket turns Done when it is merged.</p>`+prButtons(t);
+  return `<p>Merged into <code>${esc(B.base)}</code>.</p>`+prButtons(t)}
 function renderDrawer(){
   const d=$("#drawer"),t=openKey&&T(openKey);if(!t){return}
   const si=ST.findIndex(s=>s[0]===t.status);
@@ -286,6 +307,7 @@ function renderDrawer(){
   <div class="steps">${ST.map(([s,l],i)=>`<div class="${i<=si?"on":""}" style="--c:${scol(t.status)}">${l}</div>`).join("")}</div>
   <dl class="meta"><dt>Assignee</dt><dd>${av(t.assignee)} ${esc(P(t.assignee).name)}</dd><dt>Epic</dt><dd>${esc(t.epic)}</dd><dt>Points</dt><dd>${t.points}</dd>
    <dt>Labels</dt><dd>${t.labels.map(esc).join(", ")}</dd><dt>Branch</dt><dd class="mono" style="font-size:.8rem;word-break:break-all">${esc(t.branch)}</dd>
+   ${prTag(t)?`<dt>Pull request</dt><dd>${prTag(t)}</dd>`:""}
    ${t.task?`<dt>Factory task</dt><dd>${t.task} · ${esc(t.agent)}${t.tokens?" · "+t.tokens.toLocaleString()+" weighted tokens":""}</dd>`:`<dt>Factory task</dt><dd>Manual ticket (no agent)</dd>`}</dl>
   <h4>Next step</h4>${next(t)}${t.note&&t.blocked?`<p class="flag bad">${warn}${esc(t.note)}</p>`:""}
   <h4>Description</h4>${paras(t.description)}
@@ -338,6 +360,7 @@ $("#tabs").onclick=e=>{const b=e.target.closest("[data-v]");if(!b)return;F.view=
 $("#theme").onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.dataset.theme=dark?"light":"dark";try{localStorage.setItem("pds-theme",r.dataset.theme)}catch(e){}};
 document.addEventListener("click",e=>{
   const c=e.target.closest("[data-copy]");if(c){navigator.clipboard&&navigator.clipboard.writeText(c.dataset.copy);c.textContent="Copied";setTimeout(()=>c.textContent="Copy",1400);return}
+  if(e.target.closest("a[href]"))return;
   if(e.target.closest("[data-close]")||e.target===$("#scrim")){closeT();return}
   const k=e.target.closest("[data-k]");if(k)openT(k.dataset.k)});
 document.addEventListener("keydown",e=>{

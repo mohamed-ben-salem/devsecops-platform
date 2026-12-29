@@ -11,6 +11,8 @@ import yaml
 SRC = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SRC / "orchestrator"))
 import factory  # noqa: E402
+import gitx  # noqa: E402
+import tickets as tk  # noqa: E402
 
 
 def sh(cwd, *cmd, check=True):
@@ -49,6 +51,17 @@ def unit():
     assert any("OWNERSHIP CONFLICT" in e for e in factory.graph_errors([ta, tc])[0]), "non-shared overlap must fail"
     bad = dict(base, id="TD", owner="mohamed", helpers=["ghost"], outputs=["other/*"])
     assert any("helper 'ghost'" in e for e in factory.graph_errors([bad])[0])
+    # PR / review links (pure URL helpers + merge-commit parsing)
+    assert gitx.parse_remote("git@github.com:acme/demo.git") == ("github.com", "acme/demo")
+    assert gitx.repo_url("https://github.com/acme/demo.git") == "https://github.com/acme/demo"
+    u = "https://github.com/acme/demo"
+    assert gitx.pr_link(u, 12) == u + "/pull/12"
+    assert gitx.pulls_link(u, "feature/PDS-028-x") == u + "/pulls?q=is:pr%20head:feature/PDS-028-x"
+    assert gitx.compare_link(u, "develop", "feature/PDS-028-x") == u + "/compare/develop...feature/PDS-028-x?expand=1"
+    assert tk.parse_pr_commit("Merge pull request #3 from mohamed-ben-salem/feature/PDS-001-architecture-adrs") == (
+        "feature/PDS-001-architecture-adrs", ["PDS-001"], 3)
+    assert tk.parse_pr_commit("PDS-002: demo app (#12)") == (None, ["PDS-002"], 12)
+    assert tk.parse_pr_commit("chore: no pr here") == (None, [], None)
 
 
 def git_case():
@@ -105,6 +118,18 @@ def git_case():
         assert "VIOLATION: docs/project-brief.md" in out, out
         assert "WARN: product/policies/ci-gate/new.rego" in out, out
         assert "VIOLATION: product/policies" not in out, out
+
+        # 4b) PR link on the ticket: an open PR head ref yields the exact /pull/N URL and a compare link
+        assert fx(b, "yassine", "start", "PDS-028", "--force")[0] == 0
+        sh(b, "git", "commit", "-q", "--allow-empty", "-m", "test: PR link branch")
+        sh(b, "git", "push", "-q", "-u", "origin", "HEAD")
+        sh(b, "git", "update-ref", "refs/remotes/origin/pr/12", "HEAD")
+        sh(b, "git", "remote", "set-url", "origin", "https://github.com/acme/demo.git")
+        code, out = fx(b, "yassine", "dashboard", "--build")
+        assert code == 0, out
+        html = (b / "board/dashboard.html").read_text(encoding="utf-8")
+        assert '"pr_num": 12' in html and '"pr_url": "https://github.com/acme/demo/pull/12"' in html, "PR link missing"
+        assert "https://github.com/acme/demo/compare/develop...feature/PDS-028-" in html
 
         # 5) helpers: a declared helper may start the ticket; somebody else is still refused
         path = a / "board/backlog.yaml"
