@@ -98,7 +98,8 @@ def remote_states() -> dict:
     best: dict = {}
     if not gitx.has_git():
         return best
-    refs = [r for r in gitx.out("for-each-ref", "--format=%(refname:short)", "refs/heads", f"refs/remotes/{REMOTE}").split() if not r.endswith("/HEAD")]
+    refs = [r for r in gitx.out("for-each-ref", "--format=%(refname:short)", "refs/heads", f"refs/remotes/{REMOTE}").split()
+            if not r.endswith("/HEAD") and not r.startswith(f"{REMOTE}/pr/")]
     for ref in refs:
         for line in gitx.out("ls-tree", "-r", ref, "--", "board/tickets-state").splitlines():
             meta, _, path = line.partition("\t")
@@ -114,9 +115,13 @@ def remote_states() -> dict:
     return best
 
 
+def _base_ref() -> str | None:
+    return f"{REMOTE}/{BASE}" if gitx.ref_exists(f"{REMOTE}/{BASE}") else (BASE if gitx.ref_exists(BASE) else None)
+
+
 def merged_keys() -> dict:
     """Tickets whose work already landed on origin/<base> (merge commit or squash). key -> merge date."""
-    ref = f"{REMOTE}/{BASE}" if gitx.ref_exists(f"{REMOTE}/{BASE}") else (BASE if gitx.ref_exists(BASE) else None)
+    ref = _base_ref()
     found: dict = {}
     if not ref:
         return found
@@ -128,6 +133,54 @@ def merged_keys() -> dict:
         keys = set(re.findall(r"^[*\s-]*(PDS-\d{3}):", text, re.M)) | set(re.findall(rf"{re.escape(PREFIX)}/(PDS-\d{{3}})-", text))
         for k in keys:
             found.setdefault(k, parts[0])
+    return found
+
+
+def parse_pr_commit(subject: str, body: str = "") -> tuple[str | None, list[str], int | None]:
+    """Merge/squash commit on base -> (head branch, ticket keys, PR number)."""
+    m = re.match(r"Merge pull request #(\d+) from \S+?/(.+?)\s*$", subject)
+    if m:
+        br = m.group(2).strip()
+        keys = sorted(set(re.findall(r"PDS-\d{3}", subject + "\n" + body)))
+        return br, keys, int(m.group(1))
+    m = re.search(r"\(#(\d+)\)\s*$", subject)
+    if m:
+        return None, sorted(set(re.findall(r"PDS-\d{3}", subject))), int(m.group(1))
+    return None, [], None
+
+
+def merged_prs() -> dict:
+    """PR numbers found in merge/squash commits on origin/<base>: {'branch': {br: n}, 'key': {KEY: n}}."""
+    out: dict = {"branch": {}, "key": {}}
+    ref = _base_ref()
+    if not ref:
+        return out
+    for rec in gitx.out("log", ref, "-n", "400", "--format=%s%x1f%b%x1e").split("\x1e"):
+        parts = rec.strip("\n").split("\x1f")
+        if len(parts) < 2:
+            continue
+        br, keys, num = parse_pr_commit(parts[0], parts[1])
+        if not num:
+            continue
+        if br:
+            out["branch"].setdefault(br, num)
+        for k in keys:
+            out["key"].setdefault(k, num)
+    return out
+
+
+def pr_refs() -> dict:
+    """commit sha -> PR number from refs/remotes/<remote>/pr/* (fetched by the live dashboard)."""
+    found: dict = {}
+    if not gitx.has_git():
+        return found
+    for line in gitx.out("for-each-ref", "--format=%(refname:short) %(objectname)", f"refs/remotes/{REMOTE}/pr").splitlines():
+        name, _, sha = line.partition(" ")
+        m = re.search(r"/pr/(\d+)$", name)
+        if m and sha:
+            n = int(m.group(1))
+            if sha not in found or n < found[sha]:
+                found[sha] = n
     return found
 
 
@@ -143,6 +196,8 @@ def effective_states() -> dict:
 def build_board(me: str | None = None) -> dict:
     epics, tickets = load()
     states, merged = effective_states(), merged_keys()
+    prs, pr_by_sha = merged_prs(), pr_refs()
+    base_url = gitx.repo_url(gitx.remote_url(REMOTE))
     ledger = _ledger()
     by_key, view, events = {t["key"]: t for t in tickets}, [], []
     for t in tickets:
@@ -151,12 +206,20 @@ def build_board(me: str | None = None) -> dict:
         if status == "in_review" and t["key"] in merged:
             status = "done"
             hist.append({"at": merged[t["key"]], "by": "git", "from": "in_review", "to": "done", "note": f"merged into {BASE}"})
+        branch, has_branch = s.get("branch") or branch_for(t), bool(s.get("status"))
+        pr_num = prs["branch"].get(branch) or prs["key"].get(t["key"])
+        if not pr_num and has_branch and pr_by_sha:
+            sha = gitx.out("rev-parse", "--verify", "--quiet", f"{REMOTE}/{branch}")
+            pr_num = pr_by_sha.get(sha) if sha else None
         view.append({**{k: t[k] for k in ("key", "title", "description", "assignee", "priority", "points", "labels", "phase", "task", "agent", "deliverables", "deps")},
                      "acceptance": t.get("acceptance", []), "epic": epics.get(t["phase"], t["phase"]), "status": status,
                      "blocked": bool(s.get("blocked")) and status == "in_progress", "note": s.get("note", ""),
-                     "branch": s.get("branch") or branch_for(t), "has_branch": bool(s.get("status")), "updated_at": s.get("updated_at", ""),
+                     "branch": branch, "has_branch": has_branch, "updated_at": s.get("updated_at", ""),
                      "source": s.get("source", ""), "history": hist, "tokens": ledger.get(t.get("task"), 0),
-                     "pr_url": gitx.compare_url(REMOTE, BASE, s["branch"]) if s.get("status") in ("in_review",) and s.get("branch") else None})
+                     "pr_num": pr_num,
+                     "pr_url": gitx.pr_link(base_url, pr_num) if base_url and pr_num else None,
+                     "pulls_url": gitx.pulls_link(base_url, branch) if base_url and has_branch else None,
+                     "compare_url": gitx.compare_link(base_url, BASE, branch) if base_url and has_branch else None})
         events += [dict(e, key=t["key"]) for e in hist]
     st = {v["key"]: v["status"] for v in view}
     for v in view:

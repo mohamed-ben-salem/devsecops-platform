@@ -46,6 +46,8 @@ class Cache:
         if not gitx.has_git() or gitx.git("remote", "get-url", tk.REMOTE)[0] != 0:
             return
         code, _, err = gitx.git("fetch", "--quiet", "--prune", tk.REMOTE, timeout=60)
+        if code == 0:  # PR heads -> refs/remotes/<remote>/pr/<n>, so open PRs get their exact /pull/N link
+            gitx.git("fetch", "--quiet", tk.REMOTE, f"+refs/pull/*/head:refs/remotes/{tk.REMOTE}/pr/*", timeout=60)
         self.sync = {"last_fetch": tk.now() if code == 0 else self.sync["last_fetch"], "error": "" if code == 0 else err.strip()[:200]}
 
     def loop(self):
