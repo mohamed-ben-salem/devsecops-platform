@@ -15,7 +15,7 @@
 | `contracts/` + fixtures are frozen; change = PR approved by all three | silent interface drift |
 | Fixtures stand in for a teammate's unfinished work | waiting on each other |
 | Cross-review: you review *another member's* tasks (T20, T23) | blind spots, bus factor |
-| One branch per ticket `feature/PDS-nnn-<slug>`, created by `factory.py start` from `develop`; one PR per ticket | long-lived diverging branches |
+| One branch per ticket `feature/PDS-nnn-<slug>`, created from up-to-date `develop` (`git switch develop`, `git pull --rebase`, then `git switch -c <branch>`, or `factory.py start` from `origin/develop`); one PR per ticket | long-lived diverging branches / stale bases |
 | `factory.py ship` shows every file and waits for a typed **yes** before commit + push | an agent (or a slip) pushing unreviewed work |
 | Ticket state = one file per ticket (`board/tickets-state/PDS-nnn.json`), written only by the factory | merge conflicts on the board |
 
@@ -26,7 +26,8 @@
 
 ## Daily loop (each person)
 ```bash
-git switch develop && git pull --rebase                  # fresh develop (gets your teammates' merged work)
+git switch develop                                       # fresh develop (gets your teammates' merged work)
+git pull --rebase
 python orchestrator/factory.py dashboard                 # live board in the browser (leave it open)
 python orchestrator/factory.py tickets --mine            # what is READY / waiting on another member
 python orchestrator/factory.py start PDS-009             # branch feature/PDS-009-... from develop, ticket -> In Progress
@@ -45,6 +46,7 @@ The dashboard of your teammates updates after their next `git fetch` (every 20 s
 4. A ticket is DONE only when: gate green, PR merged into `develop`, `board/handoffs/Txx.md` present.
 5. Blocked > 1 day on a teammate's task? Say it in the daily sync: either add yourself as `helpers` on that task or transfer it with `factory.py claim PDS-nnn`.
 6. Re-balance work with `factory.py claim PDS-nnn` (creates the claim PR edits + runs `check`), or edit `owner` in `board/backlog.yaml` + `assignee` in `board/tickets.yaml` in one PR, then `factory.py check`. Claim overlapping tasks together (e.g. `claim PDS-009 PDS-010 PDS-011`) when they share output globs.
+7. Before creating any branch manually (ticket, claim, chore, docs), update `develop` first: `git switch develop`, `git pull --rebase`, then `git switch -c <branch>`. Never branch from an old local branch or stale `develop`. `factory.py start` / `claim` already branch from `origin/develop`.
 
 ## 10-minute daily sync (copy into chat)
 Done yesterday: _ | Doing today: _ | Blocked / need from teammate: _ | Interface change coming: _

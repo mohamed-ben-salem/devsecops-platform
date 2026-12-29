@@ -140,7 +140,8 @@ python orchestrator/factory.py tickets --mine</code></pre>
       READY means its dependencies are done. A ticket marked <code>waits on PDS-xxx</code> is blocked by another ticket, but you can still start with fixtures using <code>--force</code>.</div>
     <div class="step"><b class="t">Start the ticket (creates the branch from <code>origin/develop</code>)</b>
       <pre><code>python orchestrator/factory.py start PDS-009</code></pre>
-      Creates <code>feature/PDS-009-&lt;slug&gt;</code> and moves the ticket to <b>In Progress</b>. Only the assignee (or a declared helper) can start it. Waiting on a dependency? Add <code>--force</code> and build against <code>contracts/fixtures/</code>.</div>
+      Creates <code>feature/PDS-009-&lt;slug&gt;</code> and moves the ticket to <b>In Progress</b>. Only the assignee (or a declared helper) can start it. Waiting on a dependency? Add <code>--force</code> and build against <code>contracts/fixtures/</code>.
+      <p><b>Branch rule (all members):</b> if you create any branch manually, update <code>develop</code> first: <code>git switch develop</code>, then <code>git pull --rebase</code>, then <code>git switch -c &lt;branch&gt;</code>. Never branch from an old local branch or stale <code>develop</code>. <code>factory.py start</code> already fetches and branches from <code>origin/develop</code>.</p></div>
     <div class="step"><b class="t">Do the work</b>
       <p>With OpenCode: run <code>/factory-next PDS-009</code> — the right subagent reads the ticket, writes the deliverables, runs the gate and stops before git. Or write the files yourself. Optional Python agent loop:</p>
       <pre><code>python orchestrator/factory.py run --task T08 --dry-run
@@ -154,7 +155,7 @@ git diff</code></pre>
       <pre><code>python orchestrator/factory.py ship</code></pre>
       On <b>yes</b>: commit + push the branch, ticket → <b>In Review</b>, and the pull-request link is printed. See <a href="#ship">section 4</a>.</div>
     <div class="step"><b class="t">Open the PR, get a teammate review, merge</b>
-      Open the printed link on GitHub (target branch <code>develop</code>). The <code>factory-check</code> workflow runs (<code>check</code>, tests, ownership guard) and must be green. A teammate reviews and merges. The ticket becomes <b>Done</b> automatically from <code>develop</code> (or the reviewer runs <code>python orchestrator/factory.py done PDS-009</code>). Then <code>git switch develop &amp;&amp; git pull --rebase</code> for the next ticket.</div>
+      Open the printed link on GitHub (target branch <code>develop</code>). The <code>factory-check</code> workflow runs (<code>check</code>, tests, ownership guard) and must be green. A teammate reviews and merges. The ticket becomes <b>Done</b> automatically from <code>develop</code> (or the reviewer runs <code>python orchestrator/factory.py done PDS-009</code>). Then run <code>git switch develop</code> and <code>git pull --rebase</code> before the next ticket.</div>
   </div>
 </section>
 
@@ -211,7 +212,8 @@ python orchestrator/factory.py ship -m "PDS-009: add scoring loader"</code></pre
   <table>
     <thead><tr><th>Situation</th><th>What to do</th></tr></thead>
     <tbody>
-      <tr><td>Your ticket depends on a teammate's unfinished ticket</td><td>Start anyway: <code>factory.py start PDS-nnn --force</code>, and build against <code>contracts/fixtures/</code>.</td></tr>
+      <tr><td>You create any new branch (ticket, claim, chore, docs)</td><td>Always update <code>develop</code> first: <code>git switch develop</code>, then <code>git pull --rebase</code>, then <code>git switch -c &lt;branch&gt;</code>. Never branch from an old local branch or stale <code>develop</code>. <code>factory.py start</code> / <code>claim</code> already branch from <code>origin/develop</code>.</td></tr>
+      <tr><td>Your ticket depends on a teammate's unfinished task</td><td>Start anyway: <code>factory.py start PDS-nnn --force</code>, and build against <code>contracts/fixtures/</code>.</td></tr>
       <tr><td>You need to take over a teammate's ticket</td><td>Agree in the daily sync, then claim it: <code>factory.py claim PDS-009</code> (or several at once: <code>factory.py claim PDS-009 PDS-010 PDS-011</code>). It creates a <code>claim/...</code> branch and runs <code>check</code>; commit + push it, open a PR, the teammate's review is the approval. If the ticket is already In Progress/In Review, add <code>--force</code> after agreeing.</td></tr>
       <tr><td>A task is shared by two people</td><td>In <code>board/backlog.yaml</code> add <code>helpers: [marouani]</code> to the task (small PR). Helpers can start, run, ship, edit that task's outputs; the <code>owner</code> stays accountable.</td></tr>
       <tr><td>You want to create a new file in another member's area</td><td>The smart guard only warns for new files, so you can start and coordinate in review. Editing their <b>existing</b> file still fails the guard.</td></tr>

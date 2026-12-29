@@ -41,6 +41,8 @@ Status flow: **To Do -> In Progress -> In Review -> Done**. The factory moves ti
 | open the PR into `develop` on GitHub | (manual on purpose) |
 | another teammate merges the PR | ticket -> **Done**, detected from `develop` |
 
+**Branch rule (all members):** every new branch starts from up-to-date `develop`: run `git switch develop`, then `git pull --rebase`, then `git switch -c <branch>`. `factory.py start` fetches `origin` and branches from `origin/develop` automatically. Never branch from an old local branch or stale `develop`.
+
 Nothing is committed or pushed without your typed `yes`; `ship` refuses to run without a human at a terminal. Ownership guard (`guard.mode` in `factory.yaml`): `smart` (default) refuses changes to **existing** teammate files but only warns on **new** files in another member's area; `strict` refuses any teammate path; `warn` reports only. Shared tasks can declare `helpers: [id]`; to take over a ticket, use `claim` instead of editing someone else's folder. Waiting on dependencies? Start with `factory.py start PDS-nnn --force` and build against `contracts/fixtures/`.
 ```bash
 python orchestrator/factory.py dashboard            # http://127.0.0.1:8765, live, filters: Everyone / My tickets / Mohamed / Yassine / Mariem
