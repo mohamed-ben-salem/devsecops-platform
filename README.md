@@ -37,13 +37,13 @@ Status flow: **To Do -> In Progress -> In Review -> Done**. The factory moves ti
 | `factory.py start PDS-009` | creates `feature/PDS-009-<slug>` from `origin/develop`, ticket -> **In Progress** |
 | `factory.py claim PDS-009 [PDS-010 ...] [--force]` | transfers ticket(s) + task(s) to you on a `claim/...` branch (small PR; teammate review = approval) |
 | `factory.py run --task T08` | runs the agent on that branch, leaves the work **uncommitted** for you to review |
-| `factory.py ship` | lists every file, asks **yes/no**; on yes: commit + push the branch, ticket -> **In Review** |
-| open the PR into `develop` on GitHub | (manual on purpose) |
+| `factory.py ship` | lists every file, asks **yes/no**; on yes: commit + push the branch, ticket -> **In Review**; then asks a second **yes/no** to open the PR automatically with a global-changes summary + auto-filled checklist (answer no to open it on GitHub yourself) |
+| open the PR into `develop` on GitHub | automatic on the second **yes**, or manual if you answered no |
 | another teammate merges the PR | ticket -> **Done**, detected from `develop` |
 
 **Branch rule (all members):** every new branch starts from up-to-date `develop`: run `git switch develop`, then `git pull --rebase`, then `git switch -c <branch>`. `factory.py start` fetches `origin` and branches from `origin/develop` automatically. Never branch from an old local branch or stale `develop`.
 
-Nothing is committed or pushed without your typed `yes`; `ship` refuses to run without a human at a terminal. Ownership guard (`guard.mode` in `factory.yaml`): `smart` (default) refuses changes to **existing** teammate files but only warns on **new** files in another member's area; `strict` refuses any teammate path; `warn` reports only. Shared tasks can declare `helpers: [id]`; to take over a ticket, use `claim` instead of editing someone else's folder. Waiting on dependencies? Start with `factory.py start PDS-nnn --force` and build against `contracts/fixtures/`.
+Nothing is committed or pushed without your typed `yes`; `ship` refuses to run without a human at a terminal. Opening the PR is a **separate** human approval (`yes` = auto-create, anything else = manual link); the auto-created PR description lists the global changes (commits, files, diff stats) and auto-fills the checklist (ticket scope, ownership guard, commit refs, ticket In Review, task status), leaving only review + merge for the teammate. Ownership guard (`guard.mode` in `factory.yaml`): `smart` (default) refuses changes to **existing** teammate files but only warns on **new** files in another member's area; `strict` refuses any teammate path; `warn` reports only. Shared tasks can declare `helpers: [id]`; to take over a ticket, use `claim` instead of editing someone else's folder. Waiting on dependencies? Start with `factory.py start PDS-nnn --force` and build against `contracts/fixtures/`.
 ```bash
 python orchestrator/factory.py dashboard            # http://127.0.0.1:8765, live, filters: Everyone / My tickets / Mohamed / Yassine / Mariem
 python orchestrator/factory.py tickets --user mariem

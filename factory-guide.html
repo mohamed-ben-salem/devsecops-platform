@@ -153,9 +153,9 @@ git diff</code></pre>
     <div class="step"><b class="t">Ship (human-only approval)</b>
       <p>Run the command in your own terminal, check the file list, then type <b>yes</b>:</p>
       <pre><code>python orchestrator/factory.py ship</code></pre>
-      On <b>yes</b>: commit + push the branch, ticket → <b>In Review</b>, and the pull-request link is printed. See <a href="#ship">section 4</a>.</div>
-    <div class="step"><b class="t">Open the PR, get a teammate review, merge</b>
-      Open the printed link on GitHub (target branch <code>develop</code>). The <code>factory-check</code> workflow runs (<code>check</code>, tests, ownership guard) and must be green. A teammate reviews and merges. The ticket becomes <b>Done</b> automatically from <code>develop</code> (or the reviewer runs <code>python orchestrator/factory.py done PDS-009</code>). Then run <code>git switch develop</code> and <code>git pull --rebase</code> before the next ticket.</div>
+      On <b>yes</b>: commit + push the branch, ticket → <b>In Review</b>. A <b>second question</b> then asks whether to open the pull request into <code>develop</code>: <b>yes</b> creates it automatically with a summary of the global changes and an auto-filled checklist; <b>no</b> prints the GitHub compare link so you open it yourself. See <a href="#ship">section 4</a>.</div>
+    <div class="step"><b class="t">Get a teammate review, merge</b>
+      Open the PR link on GitHub (printed by <code>ship</code>; target branch <code>develop</code>). The PR description shows the global changes at a glance (branch, commits, changed files, diff stats) and the auto-filled checklist. The <code>factory-check</code> workflow runs (<code>check</code>, tests, ownership guard) and must be green. A teammate reviews and merges. The ticket becomes <b>Done</b> automatically from <code>develop</code> (or the reviewer runs <code>python orchestrator/factory.py done PDS-009</code>). Then run <code>git switch develop</code> and <code>git pull --rebase</code> before the next ticket.</div>
   </div>
 </section>
 
@@ -172,12 +172,14 @@ python orchestrator/factory.py ship -m "PDS-009: add scoring loader"</code></pre
         <li>Lists the files that will be committed, and what stays local because it is outside the ticket scope.</li>
         <li>Runs the ownership guard: changing an <b>existing</b> teammate file is refused; a <b>new</b> file in another member's area only warns.</li>
         <li>Asks <code>Commit and push? Type yes to approve:</code> — anything except <code>y</code>/<code>yes</code> cancels with no change.</li>
-        <li>Moves the ticket to <b>In Review</b> and prints the GitHub compare link for the PR.</li>
+        <li>Moves the ticket to <b>In Review</b>, commits and pushes the branch.</li>
+        <li>Asks a <b>second yes/no</b>: <code>Open the pull request into 'develop' now...?</code> — on <b>yes</b> it creates the PR on GitHub with a description listing the global changes (branch, commits, changed files, +/- stats) and a checklist auto-filled from verified facts (ticket scope, ownership guard, commit refs, ticket In Review, task status; review/merge stay unchecked for the teammate). On <b>no</b> (or if the token is missing/non-GitHub remote) it prints the compare link so you open the PR manually.</li>
       </ol></div>
     <div class="box warn"><h3>Good to know</h3>
       <ul>
         <li>If the shell says <code>Approval needed</code>, you are not in an interactive terminal — run it yourself in PowerShell/VS Code.</li>
-        <li>Agents and OpenCode cannot type <code>yes</code> for you; the human always runs <code>ship</code>.</li>
+        <li>Agents and OpenCode cannot type <code>yes</code> for you; the human always runs <code>ship</code> and answers both questions.</li>
+        <li>PR creation uses <code>GITHUB_TOKEN</code>/<code>GH_TOKEN</code> if set, otherwise your local git credential helper for <code>github.com</code>. The token is never printed or saved.</li>
         <li>Never commit directly to <code>develop</code> or <code>main</code>: one ticket = one branch = one PR.</li>
         <li>Forgot the ticket key or branch? <code>git branch --show-current</code> shows the branch; <code>factory.py tickets --mine</code> shows the keys.</li>
       </ul></div>
@@ -236,7 +238,7 @@ python orchestrator/factory.py ship -m "PDS-009: add scoring loader"</code></pre
       <tr><td><code>start PDS-nnn</code> · <code>start PDS-nnn --force</code></td><td>Creates/switches to <code>feature/PDS-nnn-&lt;slug&gt;</code> from <code>origin/develop</code>, ticket → In Progress. <code>--force</code> starts even if dependencies are not done.</td></tr>
       <tr><td><code>claim PDS-nnn [PDS-nnn ...]</code> · <code>claim ... --force</code></td><td>Transfers the ticket(s) + backlog task(s) to you on a <code>claim/...</code> branch, validates, rolls back on error. Prints the commit/push/PR steps.</td></tr>
       <tr><td><code>run</code> · <code>run --task T08</code> · <code>run --limit 1</code> · <code>run --all</code> · <code>run --dry-run</code> · <code>run --no-git</code></td><td>Runs the Python orchestrator agent loop on your ready task(s) (needs <code>ANTHROPIC_API_KEY</code>; tiers in <code>factory.yaml</code>). Leaves work uncommitted. <code>--dry-run</code> shows model + context size, costs 0 tokens; <code>--no-git</code> skips branch automation.</td></tr>
-      <tr><td><code>ship</code> · <code>ship PDS-nnn</code> · <code>ship -m "message"</code></td><td>Lists changed files, asks <b>yes/no</b>, then commits + pushes the ticket branch, ticket → In Review, prints the PR link. Human-only.</td></tr>
+      <tr><td><code>ship</code> · <code>ship PDS-nnn</code> · <code>ship -m "message"</code></td><td>Lists changed files, asks <b>yes/no</b>, then commits + pushes the ticket branch, ticket → In Review. Then asks a <b>second yes/no</b> to open the PR automatically (global-changes summary + auto-filled checklist) or print the compare link. Human-only.</td></tr>
       <tr><td><code>done PDS-nnn</code></td><td>Reviewer confirms a merged PR (normally detected automatically from <code>develop</code>); ticket → Done.</td></tr>
       <tr><td><code>approve T00</code></td><td>Manual approval for a task that lists <code>approvers</code> (one listed member is enough). Merging the ticket PR into <code>develop</code> also auto-approves it.</td></tr>
       <tr><td><code>reset T00</code></td><td>Owner/helper clears a task's state + approvals and sends its ticket back to To Do (use with care).</td></tr>

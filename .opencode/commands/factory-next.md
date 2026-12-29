@@ -8,4 +8,4 @@ description: Run the next ready factory task via the right subagent (cheap, file
 4. Delegate to the subagent named in `agent` with: task id, inputs, outputs, deliverables, gate. Do NOT paste file contents; the subagent reads files itself.
 5. Run the task `gate` command. If it fails, send ONLY the last 40 lines of output back to the same subagent once. If it fails again, mark BLOCKED.
 6. Write `board/state/<id>.json` ({status, gate, owner}) and the handoff to `board/handoffs/<id>.md`. Run `python orchestrator/factory.py status`.
-7. STOP. Never run `git commit` or `git push`. Tell the human: "Review the changes, then run `python orchestrator/factory.py ship <key>` in your terminal and type yes." Reply with one line.
+7. STOP. Never run `git commit`, `git push` or open a PR. Tell the human: "Review the changes, then run `python orchestrator/factory.py ship <key>` in your terminal and type yes (then answer the second question if you want the PR created automatically)." Reply with one line.

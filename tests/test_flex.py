@@ -12,6 +12,7 @@ SRC = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SRC / "orchestrator"))
 import factory  # noqa: E402
 import gitx  # noqa: E402
+import pullrequest  # noqa: E402
 import tickets as tk  # noqa: E402
 
 
@@ -62,6 +63,26 @@ def unit():
         "feature/PDS-001-architecture-adrs", ["PDS-001"], 3)
     assert tk.parse_pr_commit("PDS-002: demo app (#12)") == (None, ["PDS-002"], 12)
     assert tk.parse_pr_commit("chore: no pr here") == (None, [], None)
+    # auto-created PR body: global changes + auto-filled checklist
+    body = pullrequest.build_body(
+        {"key": "PDS-009", "title": "Scoring", "description": "Ticket context"},
+        "marouani", "feature/PDS-009-scoring",
+        {"commits": ["abc1234 PDS-009: scoring [factory:marouani]"],
+         "files": [{"path": "product/ai/score.py", "add": 10, "del": 2, "status": "A"}], "add": 10, "del": 2},
+        ["product/ai"], ["product/other/new.py"], "done")
+    assert "**Global diff:** 1 file(s) changed, +10 / -2 lines, 1 commit(s)" in body, body
+    assert "| `product/ai/score.py` | added | +10 / -2 |" in body, body
+    assert "- [x] All changed files are inside the `PDS-009` scope" in body, body
+    assert "- [x] Ownership guard passed (0 violations" in body and "product/other/new.py" in body, body
+    assert "- [x] Commits reference `PDS-009`" in body and "- [x] Factory task finished (`done`)" in body, body
+    assert "- [ ] Reviewed by a teammate" in body and "- [ ] Merged into `develop`" in body, body
+    bad = pullrequest.build_body({"key": "PDS-009", "title": "Scoring"}, "marouani", "feature/PDS-009-x",
+                                  {"commits": ["abc other"], "files": [{"path": "secret/x", "add": 1, "del": 0,
+                                                                           "status": "M"}], "add": 1, "del": 0},
+                                  ["product/ai"], [], "in_progress")
+    assert "- [ ] All changed files are inside the `PDS-009` scope" in bad, bad
+    assert "- [ ] Commits reference `PDS-009`" in bad, bad
+    assert "- [ ] Factory task finished" in bad, bad
     # one approval from any listed approver is enough; merging the ticket PR also auto-approves
     ap = pathlib.Path(tempfile.mkdtemp())
     old_ap, old_t, old_m, old_tk = factory.APPR, dict(factory._T), factory._MERGED, factory.ticket_of
@@ -80,6 +101,56 @@ def unit():
     finally:
         factory.APPR, factory._T, factory._MERGED, factory.ticket_of = old_ap, old_t, old_m, old_tk
         shutil.rmtree(ap, ignore_errors=True)
+
+
+def pr_case():
+    """ship: second human prompt yes -> PR created with global summary + auto-filled checklist; no -> manual link."""
+    tmp = pathlib.Path(tempfile.mkdtemp())
+    try:
+        remote, a = tmp / "remote.git", tmp / "mohamed"
+        sh(tmp, "git", "init", "-q", "--bare", "-b", "develop", str(remote))
+        clone_tree(a)
+        for c in ("init -q -b develop", "config user.email t@t", "config user.name t", "add -A",
+                  "commit -q -m init", f"remote add origin {remote}", "push -q -u origin develop"):
+            sh(a, "git", *c.split())
+        assert fx(a, "mohamed", "start", "PDS-026")[0] == 0
+        (a / "docs").mkdir(exist_ok=True)
+        (a / "docs/setup.md").write_text("proof\n")
+        snippet = r'''
+import sys
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+sys.path.insert(0, "orchestrator")
+import shipping
+calls = []
+def fake(head, base, title, body):
+    calls.append((head, base, title, body))
+    return ("https://github.com/acme/demo/pull/99", None)
+answers = iter(ANSWER)
+ok = shipping.ship("PDS-026", "mohamed", lambda t: ["docs"], lambda files: ([], ["product/new.txt"]),
+                   lambda t: "done", confirm=lambda p: next(answers), pr_creator=fake)
+print("RESULT", ok, len(calls))
+for c in calls:
+    print("CALL", c[0], c[1], c[2])
+    print(c[3])
+'''
+        script = snippet.replace("ANSWER", '["yes", "yes"]')
+        r = subprocess.run([sys.executable, "-c", script], cwd=a, capture_output=True, encoding="utf-8", errors="replace")
+        out = r.stdout + r.stderr
+        assert r.returncode == 0 and "Pull request opened: https://github.com/acme/demo/pull/99" in out, out
+        assert "CALL feature/PDS-026-bootstrap" in out and " develop PDS-026: Bootstrap" in out, out
+        assert "**Global diff:** 2 file(s) changed" in out and "docs/setup.md" in out, out
+        assert "- [x] All changed files are inside the `PDS-026` scope" in out, out
+        assert "- [x] Ownership guard passed (0 violations; 1 warning(s)" in out, out
+        assert "- [ ] Reviewed by a teammate" in out, out
+        # second question answered no -> no PR call, fallback link printed
+        (a / "docs/setup2.md").write_text("manual\n")
+        script = snippet.replace("ANSWER", '["yes", "no"]')
+        r = subprocess.run([sys.executable, "-c", script], cwd=a, capture_output=True, encoding="utf-8", errors="replace")
+        out = r.stdout + r.stderr
+        assert r.returncode == 0 and "Pull request not created automatically" in out, out
+        assert "RESULT True 0" in out and "CALL " not in out, out
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def git_case():
@@ -176,6 +247,7 @@ def git_case():
 
 def main():
     unit()
+    pr_case()
     git_case()
     print("flex ownership tests ok")
 

@@ -14,8 +14,8 @@ Tickets + branches (Jira-like board, see board/tickets.yaml):
   factory.py tickets [--mine | --user mariem] [--status in_review]   list tickets
   factory.py start PDS-009          create branch feature/PDS-009-... from origin/develop, ticket -> In Progress
   factory.py claim PDS-009 [PDS-010 ...] [--force]  transfer ticket(s) + task(s) to me on a claim/... branch (small PR)
-  factory.py ship [PDS-009] [-m MSG]  show the changes, ASK YOU, then commit + push, ticket -> In Review
-                                    (the pull request into develop is opened by hand)
+  factory.py ship [PDS-009] [-m MSG]  show the changes, ASK YOU, then commit + push, ticket -> In Review;
+                                    then ASK YOU whether to open the PR (auto global-changes summary + checklist)
   factory.py done PDS-009           another teammate confirms a merged ticket (normally detected from git)
   factory.py dashboard [--build]    live board at http://127.0.0.1:8765 (or write a standalone HTML file)
 """
