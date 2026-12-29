@@ -16,6 +16,7 @@ Factory (this repo root) builds it through specialised agents, coordinated by `b
 - To take over a teammate's ticket, the human runs `factory.py claim PDS-nnn` (small PR) first. Need a shared-file change (`contracts/`, `factory.yaml`, `board/`)? Ask the human; say so in the handoff.
 - Build against `contracts/fixtures/` when another member's component is not merged yet.
 - Git: the factory creates the branch (`factory.py start`). `git commit` / `git push` require explicit human approval at the prompt; prefer `factory.py ship` where the human types "yes".
+- Before creating any new branch, update `develop` first: `git switch develop`, then `git pull --rebase`, then `git switch -c <branch>` from that updated `develop` (or after `git fetch origin`, branch from `origin/develop`). Never branch from an old local branch or stale `develop`.
 
 ## Conventions
 - Code, comments, commit messages: English. Final report/slides: French.
