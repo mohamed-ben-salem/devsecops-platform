@@ -9,13 +9,13 @@ Split by area so the three tracks meet only at clean interfaces (finding schema,
 | Report | Partie A + final merge and demo script (T21, T22) | — | Partie B: results + AI risks (T24) |
 | Natural fit | CI/CD, infra, security tooling | ML, LLM | Policy-as-code, metrics, evaluation |
 
-Manual tickets: PDS-026 + PDS-027 (Mohamed), PDS-028 + PDS-029 (Yassine); PDS-001/T00 is approved by all three members.
+Manual tickets: PDS-026 + PDS-027 (Mohamed), PDS-028 + PDS-029 (Yassine); PDS-001/T00 needs one approval from any team member.
 Swap anything you like by editing `owner` in `board/backlog.yaml` and `assignee` in `board/tickets.yaml`, then run `python orchestrator/factory.py check`.
 
 ## Timeline (relative weeks)
 | Week | Mohamed | Yassine | Mariem | Sync point |
 |---|---|---|---|---|
-| 1 | T00 architect (all three approve), T01 app, T04 normalizer | T08 loaders, T12 guardrails start on day 1 (no dependency, fixtures), then T09 | T15 Rego gate, T18 dashboard start, T16 admission + exceptions | T00 approved by all three |
+| 1 | T00 architect (one approval), T01 app, T04 normalizer | T08 loaders, T12 guardrails start on day 1 (no dependency, fixtures), then T09 | T15 Rego gate, T18 dashboard start, T16 admission + exceptions | T00 approved by one member |
 | 2 | T02 K8s, T03 Terraform, T05 CI | T09 scorer, T10 ML model, T13 remediation agent | T16 finish, T17 block/allow demo, T18 dashboard | `findings.sample.json` replaced by real normalizer output |
 | 3 | T06 SBOM+sign, T07 DefectDojo | T13 finish, T14 PR workflow | T11 benchmark, T19 evaluation harness | T05 merged -> unlocks T14; T01 merged -> unlocks T11 |
 | 4 | T21 report part A (after T17, T20) | T20 review of Mohamed's platform | T19 finish, T23 review of Yassine's AI, T24 report part B | T06,T17 -> unlocks T20; T10,T13 -> unlocks T23 |
