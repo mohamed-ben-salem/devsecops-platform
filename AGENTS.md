@@ -15,7 +15,7 @@ Factory (this repo root) builds it through specialised agents, coordinated by `b
 - Each task has one primary `owner`; a shared task may list `helpers`. Act only on tasks where you are owner or helper, and write ONLY inside that task's `outputs`.
 - To take over a teammate's ticket, the human runs `factory.py claim PDS-nnn` (small PR) first. Need a shared-file change (`contracts/`, `factory.yaml`, `board/`)? Ask the human; say so in the handoff.
 - Build against `contracts/fixtures/` when another member's component is not merged yet.
-- Git: the factory creates the branch (`factory.py start`). `git commit` / `git push` require explicit human approval at the prompt; prefer `factory.py ship` where the human types "yes".
+- Git: the factory creates the branch (`factory.py start`). `git commit` / `git push` require explicit human approval at the prompt; prefer `factory.py ship` where the human types "yes" (and a second "yes" if they want the PR auto-created).
 - Before creating any new branch, update `develop` first: `git switch develop`, then `git pull --rebase`, then `git switch -c <branch>` from that updated `develop` (or after `git fetch origin`, branch from `origin/develop`). Never branch from an old local branch or stale `develop`.
 
 ## Conventions
@@ -37,5 +37,5 @@ product/policies | product/dashboard | product/eval | product/report
 2. Put your id (`mohamed`, `marouani` or `mariem`) in `.factory-user`.
 3. Use `/factory-status`, `/factory-board`, then `/factory-next` for the next ready ticket of your owner; the command delegates to the matching subagent in `.opencode/agents/`.
 4. The gate is a script (pytest, yamllint, ...). The handoff goes to `board/handoffs/Txx.md` (<= 120 words).
-5. STOP. Review the uncommitted work. Only the human runs `python orchestrator/factory.py ship` in a terminal and types "yes"; the agent never commits or pushes.
+5. STOP. Review the uncommitted work. Only the human runs `python orchestrator/factory.py ship` in a terminal and types "yes" (plus a second "yes" to auto-create the PR); the agent never commits, pushes or opens PRs.
 6. Shell access is limited by `opencode.json` to the `agent_allowed_commands` in `factory.yaml`; all files are editable through OpenCode.

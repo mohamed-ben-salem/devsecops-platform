@@ -1,9 +1,12 @@
 """Branch + ship automation. The factory creates branches and moves tickets by itself,
-but a commit and a push ONLY happen after a human types "yes". Pull requests to develop stay manual."""
+but a commit and a push ONLY happen after a human types "yes". After the push, `ship` asks a
+second yes/no: on yes it opens the pull request (global-changes summary + auto-filled checklist),
+otherwise it prints the GitHub compare link so the PR stays manual."""
 import re
 import sys
 
 import gitx
+import pullrequest
 import tickets as tk
 from tools import ROOT
 
@@ -172,8 +175,17 @@ def _stat(xy: str) -> str:
     return "?" if xy == "??" else (xy.strip() or "M")[0]
 
 
-def ship(key: str | None, me: str, scope, violations, task_status, message: str | None = None, confirm=None) -> bool:
-    """Preview -> human approval -> commit -> push -> ticket In Review. Returns True when pushed."""
+def _ask(prompt: str, confirm) -> bool:
+    ask = confirm or input
+    try:
+        return ask(prompt).strip().lower() in ("y", "yes")
+    except (EOFError, KeyboardInterrupt):
+        return False
+
+
+def ship(key: str | None, me: str, scope, violations, task_status, message: str | None = None, confirm=None,
+         pr_creator=None) -> bool:
+    """Preview -> human approval -> commit -> push -> ticket In Review -> optional human-approved PR. Returns True when pushed."""
     br = gitx.current_branch()
     if not key:
         m = re.search(rf"{tk.PREFIX}/(PDS-\d{{3}})-", br)
@@ -210,7 +222,7 @@ def ship(key: str | None, me: str, scope, violations, task_status, message: str 
         print(f"\nNOT included (outside this ticket's scope, stays local): {len(outside)}")
         for p in outside[:8]:
             print(f"  -  {p}")
-    print(f"\nAfter the push: {t['key']} moves to In Review. You then open the pull request into '{tk.BASE}' yourself.")
+    print(f"\nAfter the push: {t['key']} moves to In Review. You will then be asked whether to open the pull request into '{tk.BASE}' now.")
     if confirm is None:
         if not sys.stdin.isatty():
             sys.exit("\nApproval needed: run this command yourself in a terminal (agents cannot approve for you).")
@@ -232,8 +244,25 @@ def ship(key: str | None, me: str, scope, violations, task_status, message: str 
         _revert(t, before, me)
         sys.exit(f"push failed: {err.strip()}\nYour work is committed locally. Fix the remote and run ship again (it will only push).")
     print(f"\npushed. {t['key']} -> In Review")
-    url = gitx.compare_url(tk.REMOTE, tk.BASE, br)
-    print(f"Open the pull request into {tk.BASE}: {url}" if url else f"Open a pull request from {br} into {tk.BASE}.")
+    fallback = gitx.compare_url(tk.REMOTE, tk.BASE, br)
+    if pr_creator is not None or pullrequest.is_github(tk.REMOTE):
+        prompt = (f"\nOpen the pull request into '{tk.BASE}' now (summary of global changes + auto-filled checklist)? "
+                  "Type yes to create, no to open it yourself on GitHub: ")
+        if _ask(prompt, confirm):
+            summary = pullrequest.branch_summary(br, tk.BASE)
+            title = f"{t['key']}: {t['title']}"
+            body = pullrequest.build_body(t, me, br, summary, paths, warns, st)
+            url, err = (pr_creator or pullrequest.create_pr)(br, tk.BASE, title, body)
+            if url:
+                print(f"Pull request opened: {url}")
+                return True
+            print(f"Could not create the pull request automatically: {err}")
+        else:
+            print("Pull request not created automatically.")
+    if fallback:
+        print(f"Open the pull request into {tk.BASE}: {fallback}")
+    else:
+        print(f"Open a pull request from {br} into {tk.BASE}.")
     return True
 
 

@@ -16,7 +16,7 @@
 | Fixtures stand in for a teammate's unfinished work | waiting on each other |
 | Cross-review: you review *another member's* tasks (T20, T23) | blind spots, bus factor |
 | One branch per ticket `feature/PDS-nnn-<slug>`, created from up-to-date `develop` (`git switch develop`, `git pull --rebase`, then `git switch -c <branch>`, or `factory.py start` from `origin/develop`); one PR per ticket | long-lived diverging branches / stale bases |
-| `factory.py ship` shows every file and waits for a typed **yes** before commit + push | an agent (or a slip) pushing unreviewed work |
+| `factory.py ship` shows every file and waits for a typed **yes** before commit + push; a second **yes/no** decides whether it auto-opens the PR (auto-filled global-changes summary + checklist) | an agent (or a slip) pushing unreviewed work or opening an unapproved PR |
 | Ticket state = one file per ticket (`board/tickets-state/PDS-nnn.json`), written only by the factory | merge conflicts on the board |
 
 ## One-time setup
@@ -33,7 +33,8 @@ python orchestrator/factory.py tickets --mine            # what is READY / waiti
 python orchestrator/factory.py start PDS-009             # branch feature/PDS-009-... from develop, ticket -> In Progress
 python orchestrator/factory.py run --task T08            # (optional) the agent does the work, nothing is committed
 python orchestrator/factory.py ship                      # shows files, YOU type "yes" -> commit + push, ticket -> In Review
-# open the pull request feature/PDS-009-... -> develop on GitHub (manual), another member reviews and merges
+# then answer the second question: "yes" auto-opens the PR into develop (global-changes summary + auto-filled
+# checklist), "no" prints the GitHub compare link for a manual PR; another member reviews (all boxes visible) and merges
 ```
 With OpenCode, `/factory-next` runs the same steps through the right subagent and stops before git; the human still runs `ship`.
 After the merge the ticket becomes **Done** by itself (detected from `develop`); `factory.py done PDS-009` is the manual fallback for the reviewer.
