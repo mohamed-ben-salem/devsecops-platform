@@ -66,8 +66,9 @@ def save_state(s: dict):
 
 
 def approved(tid) -> bool:
+    """One approval from any listed approver is enough."""
     ap = _T.get(tid, {}).get("approvers", [])
-    return bool(ap) and all((APPR / f"{tid}.{u}").exists() for u in ap)
+    return bool(ap) and any((APPR / f"{tid}.{u}").exists() for u in ap)
 
 
 def st(s, tid):
@@ -426,7 +427,7 @@ def cmd_run(a, ts, s):
         print(f"{t['id']} -> {res}  ({round(budget.task_spent):,} wtok)")
         if res != "done":
             if res == "needs_approval":
-                print(f"all of {t['approvers']} must review, then each runs: factory.py approve {t['id']}")
+                print(f"any one of {t['approvers']} can review and run: factory.py approve {t['id']}")
             break  # stop the chain on anything but success
     render_status(ts, s, mine=True)
 
@@ -581,10 +582,10 @@ def main():
         if st(s, a.id) not in ("needs_approval", "done"):
             sys.exit("task is not waiting for approval")
         APPR.mkdir(parents=True, exist_ok=True); (APPR / f"{a.id}.{ME}").write_text("ok\n")
-        print(f"approved by {ME}; " + ("task DONE" if approved(a.id) else f"waiting for {[u for u in t['approvers'] if not (APPR / f'{a.id}.{u}').exists()]}"))
+        print(f"approved by {ME}; task DONE (one approval is enough)")
         t_ = ticket_of(a.id)
         if t_ and approved(a.id):
-            tk.set_status(t_, "done", ME, "approved by " + " and ".join(t["approvers"])); snapshot()
+            tk.set_status(t_, "done", ME, "approved by " + ME); snapshot()
         print(render_status(ts, s))
     elif a.c == "reset":
         if not can_edit(_T[a.id], ME):

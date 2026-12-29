@@ -88,11 +88,11 @@ tickets:
     microservices, the pipeline stages (SAST, SCA, secrets, IaC, image scan, SBOM, signing), where findings are normalised
     to the UnifiedFinding schema, how the scoring engine and the remediation agent plug in, and where the two policy gates sit
     (CI quality gate and Kubernetes admission). Every technology choice is recorded as a short ADR with its alternatives.
-    This ticket needs ALL THREE team members to approve before anything else is built on it, because every later ticket reads docs/architecture.md.
+    This ticket needs approval from at least ONE team member before anything else is built on it, because every later ticket reads docs/architecture.md.
   acceptance:
     - "docs/architecture.md contains a component diagram and the data flow from commit to deployment decision"
     - "docs/adr.md has one ADR per major choice (CI system, policy engine, ML model, cluster)"
-    - "All three team members ran `factory.py approve T00`"
+    - "At least one team member ran `factory.py approve T00`"
     - "No contract in contracts/ was changed without a note in the ADR file"
 
 # ------------------------------------------------------------------ Demo application

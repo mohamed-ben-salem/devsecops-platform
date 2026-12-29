@@ -62,6 +62,18 @@ def unit():
         "feature/PDS-001-architecture-adrs", ["PDS-001"], 3)
     assert tk.parse_pr_commit("PDS-002: demo app (#12)") == (None, ["PDS-002"], 12)
     assert tk.parse_pr_commit("chore: no pr here") == (None, [], None)
+    # one approval from any listed approver is enough
+    ap = pathlib.Path(tempfile.mkdtemp())
+    old_ap, old_t = factory.APPR, dict(factory._T)
+    try:
+        factory.APPR = ap
+        factory._T.clear(); factory._T["TA"] = {"approvers": ["mohamed", "marouani", "mariem"]}
+        assert not factory.approved("TA")
+        (ap / "TA.mariem").write_text("ok\n")
+        assert factory.approved("TA"), "one approval should be enough"
+    finally:
+        factory.APPR, factory._T = old_ap, old_t
+        shutil.rmtree(ap, ignore_errors=True)
 
 
 def git_case():
@@ -130,6 +142,11 @@ def git_case():
         html = (b / "board/dashboard.html").read_text(encoding="utf-8")
         assert '"pr_num": 12' in html and '"pr_url": "https://github.com/acme/demo/pull/12"' in html, "PR link missing"
         assert "https://github.com/acme/demo/compare/develop...feature/PDS-028-" in html
+
+        # 4c) approval: one team member approving T00 is enough -> task DONE
+        code, out = fx(b, "mariem", "approve", "T00")
+        assert code == 0 and "task DONE" in out, out
+        assert fx(b, "mohamed", "status", "--mine")[1].count("[x] T00") == 1
 
         # 5) helpers: a declared helper may start the ticket; somebody else is still refused
         path = a / "board/backlog.yaml"
