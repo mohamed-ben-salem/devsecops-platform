@@ -226,3 +226,120 @@ flaws:
     kev: false
     expected_severity: medium
     expected_priority: medium
+
+  - id: K8S-01
+    service: web-gateway
+    category: privileged-container
+    cwe: CWE-250
+    file: product/demo-app/k8s/web-gateway.yaml
+    line: 38
+    description: web-gateway container runs privileged, giving it full host device and kernel capability access.
+    exposed: true
+    reachable: true
+    kev: false
+    expected_severity: critical
+    expected_priority: critical
+
+  - id: K8S-02
+    service: web-gateway
+    category: latest-image-tag
+    cwe: CWE-1104
+    file: product/demo-app/k8s/web-gateway.yaml
+    line: 27
+    description: web-gateway Deployment uses the mutable pds/web-gateway:latest image tag instead of a pinned release.
+    exposed: true
+    reachable: true
+    kev: false
+    expected_severity: medium
+    expected_priority: medium
+
+  - id: K8S-03
+    service: orders-api
+    category: missing-resource-limits
+    cwe: CWE-770
+    file: product/demo-app/k8s/orders-api.yaml
+    line: 28
+    description: orders-api container defines no CPU or memory requests/limits, allowing resource exhaustion on the node.
+    exposed: false
+    reachable: true
+    kev: false
+    expected_severity: medium
+    expected_priority: medium
+
+  - id: K8S-04
+    service: orders-api
+    category: unnecessary-exposure
+    cwe: CWE-668
+    file: product/demo-app/k8s/orders-api.yaml
+    line: 66
+    description: Internal orders-api Service is published as a NodePort on 30082, bypassing the gateway entry point.
+    exposed: false
+    reachable: true
+    kev: false
+    expected_severity: high
+    expected_priority: high
+
+  - id: K8S-05
+    service: orders-api
+    category: permissive-network-policy
+    cwe: CWE-284
+    file: product/demo-app/k8s/networkpolicy.yaml
+    line: 14
+    description: allow-all NetworkPolicy accepts all ingress and egress, so payments and orders-api are not segmented.
+    exposed: false
+    reachable: true
+    kev: false
+    expected_severity: medium
+    expected_priority: medium
+
+  - id: K8S-06
+    service: payments
+    category: secret
+    cwe: CWE-798
+    file: product/demo-app/k8s/payments.yaml
+    line: 36
+    description: Fake payment provider API key is stored as a plaintext environment value in the Deployment manifest.
+    exposed: false
+    reachable: true
+    kev: false
+    expected_severity: critical
+    expected_priority: high
+
+  - id: K8S-07
+    service: web-gateway
+    category: wildcard-rbac
+    cwe: CWE-269
+    file: product/demo-app/k8s/rbac.yaml
+    line: 10
+    description: ClusterRole grants wildcard apiGroups/resources/verbs cluster-wide and is bound to the namespace default ServiceAccount.
+    exposed: true
+    reachable: true
+    kev: false
+    expected_severity: high
+    expected_priority: high
+
+  - id: K8S-08
+    service: orders-api
+    category: hostpath-mount
+    cwe: CWE-250
+    file: product/demo-app/k8s/orders-api.yaml
+    line: 53
+    description: orders-api mounts the host /var/run/docker.sock, allowing container escape and control of the node runtime.
+    exposed: false
+    reachable: true
+    kev: false
+    expected_severity: critical
+    expected_priority: high
+
+  - id: DOCK-01
+    service: web-gateway
+    category: root-container
+    cwe: CWE-250
+    file: product/demo-app/services/web-gateway/Dockerfile
+    line: 29
+    description: web-gateway runtime image runs as root (USER root) instead of a dedicated non-root user.
+    exposed: true
+    reachable: true
+    kev: false
+    expected_severity: high
+    expected_priority: high

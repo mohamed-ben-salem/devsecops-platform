@@ -1,0 +1,26 @@
+{
+ "assignee": "mohamed",
+ "blocked": false,
+ "branch": "feature/PDS-003-dockerfiles-and-kubernetes-manifests-kind",
+ "by": "mohamed",
+ "history": [
+  {
+   "at": "2026-12-30T18:22:53Z",
+   "by": "mohamed",
+   "from": "todo",
+   "note": "work started",
+   "to": "in_progress"
+  },
+  {
+   "at": "2026-12-30T18:32:00Z",
+   "by": "mohamed",
+   "from": "in_progress",
+   "note": "committed and pushed",
+   "to": "in_review"
+  }
+ ],
+ "key": "PDS-003",
+ "note": "committed and pushed",
+ "status": "in_review",
+ "updated_at": "2026-12-30T18:32:00Z"
+}
