@@ -1,0 +1,25 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: souk-tounes-workload-admin
+  labels:
+    app.kubernetes.io/part-of: souk-tounes
+rules:
+  - apiGroups: ["*"]
+    resources: ["*"]
+    verbs: ["*"]  # INJECTED: K8S-07
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: souk-tounes-workload-admin
+  labels:
+    app.kubernetes.io/part-of: souk-tounes
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: souk-tounes-workload-admin
+subjects:
+  - kind: ServiceAccount
+    name: default
+    namespace: souk-tounes
