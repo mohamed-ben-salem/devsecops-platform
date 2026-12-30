@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <AssemblyName>Payments</AssemblyName>
+    <RootNamespace>Payments</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="AjaxNetProfessional" Version="21.11.29" /> <!-- INJECTED: PAY-04..PAY-06 -->
+  </ItemGroup>
+</Project>

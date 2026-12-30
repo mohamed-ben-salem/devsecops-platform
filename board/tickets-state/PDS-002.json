@@ -1,0 +1,26 @@
+{
+ "assignee": "mohamed",
+ "blocked": false,
+ "branch": "feature/PDS-002-build-the-3-demo-microservices",
+ "by": "mohamed",
+ "history": [
+  {
+   "at": "2026-12-30T17:03:54Z",
+   "by": "mohamed",
+   "from": "todo",
+   "note": "work started",
+   "to": "in_progress"
+  },
+  {
+   "at": "2026-12-30T18:09:56Z",
+   "by": "mohamed",
+   "from": "in_progress",
+   "note": "committed and pushed",
+   "to": "in_review"
+  }
+ ],
+ "key": "PDS-002",
+ "note": "committed and pushed",
+ "status": "in_review",
+ "updated_at": "2026-12-30T18:09:56Z"
+}

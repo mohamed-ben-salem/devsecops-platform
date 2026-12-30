@@ -1,0 +1,228 @@
+# Ground truth for PDS-015 evaluation: every intentional flaw in product/demo-app.
+# Fake secrets are marked with `# INJECTED` in the source; never add real credentials.
+version: 1
+flaws:
+  - id: GW-01
+    service: web-gateway
+    category: secret
+    cwe: CWE-798
+    file: product/demo-app/services/web-gateway/Program.cs
+    line: 18
+    description: Hard-coded fake JWT signing secret in source, exposed by the demo session endpoint.
+    exposed: true
+    reachable: true
+    kev: false
+    expected_severity: high
+    expected_priority: high
+
+  - id: GW-02
+    service: web-gateway
+    category: command-injection
+    cwe: CWE-78
+    file: product/demo-app/services/web-gateway/Program.cs
+    line: 67
+    description: /api/diagnostics/ping passes the untrusted host parameter to a shell command.
+    exposed: true
+    reachable: true
+    kev: false
+    expected_severity: critical
+    expected_priority: critical
+
+  - id: GW-03
+    service: web-gateway
+    category: insecure-deserialization
+    cwe: CWE-502
+    file: product/demo-app/services/web-gateway/Program.cs
+    line: 89
+    description: /api/import deserializes untrusted JSON with Newtonsoft.TypeNameHandling.All.
+    exposed: true
+    reachable: true
+    kev: false
+    expected_severity: critical
+    expected_priority: critical
+
+  - id: GW-04
+    service: web-gateway
+    category: vulnerable-dependency
+    cwe: CWE-755
+    file: product/demo-app/services/web-gateway/WebGateway.csproj
+    line: 8
+    cve: CVE-2024-21907
+    package: Newtonsoft.Json
+    installed_version: 12.0.3
+    fixed_version: 13.0.1
+    cvss: 7.5
+    description: Pinned Newtonsoft.Json 12.0.3 is vulnerable to improper handling of exceptional conditions (denial of service).
+    exposed: true
+    reachable: true
+    kev: false
+    expected_severity: high
+    expected_priority: high
+
+  - id: GW-05
+    service: web-gateway
+    category: vulnerable-dependency
+    cwe: CWE-400
+    file: product/demo-app/services/web-gateway/WebGateway.csproj
+    line: 9
+    cve: CVE-2023-38180
+    package: Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets
+    installed_version: 2.1.3
+    fixed_version: 2.1.40
+    cvss: 7.5
+    description: Pinned Kestrel Sockets transport 2.1.3 carries CVE-2023-38180, listed in the CISA KEV catalogue.
+    exposed: true
+    reachable: true
+    kev: true
+    expected_severity: high
+    expected_priority: critical
+
+  - id: ORD-01
+    service: orders-api
+    category: sql-injection
+    cwe: CWE-89
+    file: product/demo-app/services/orders-api/Program.cs
+    line: 35
+    description: /orders/search concatenates the q parameter into a raw SQLite query.
+    exposed: false
+    reachable: true
+    kev: false
+    expected_severity: critical
+    expected_priority: high
+
+  - id: ORD-02
+    service: orders-api
+    category: secret
+    cwe: CWE-798
+    file: product/demo-app/services/orders-api/LegacyReporting.cs
+    line: 8
+    description: Hard-coded fake password for the legacy SQL Server reporting mirror.
+    exposed: false
+    reachable: true
+    kev: false
+    expected_severity: high
+    expected_priority: high
+
+  - id: ORD-03
+    service: orders-api
+    category: command-injection
+    cwe: CWE-78
+    file: product/demo-app/services/orders-api/Program.cs
+    line: 83
+    description: /orders/export passes the untrusted customer field to a shell command.
+    exposed: false
+    reachable: true
+    kev: false
+    expected_severity: critical
+    expected_priority: high
+
+  - id: ORD-04
+    service: orders-api
+    category: vulnerable-dependency
+    cwe: CWE-345
+    file: product/demo-app/services/orders-api/OrdersApi.csproj
+    line: 9
+    cve: CVE-2024-0056
+    package: System.Data.SqlClient
+    installed_version: 4.8.5
+    fixed_version: 4.8.6
+    cvss: 8.7
+    description: Pinned System.Data.SqlClient 4.8.5 is vulnerable to a SQL data provider security feature bypass.
+    exposed: false
+    reachable: true
+    kev: false
+    expected_severity: high
+    expected_priority: medium
+
+  - id: PAY-01
+    service: payments
+    category: secret
+    cwe: CWE-798
+    file: product/demo-app/services/payments/Program.cs
+    line: 9
+    description: Hard-coded fake sandbox payment provider API key committed to source.
+    exposed: false
+    reachable: true
+    kev: false
+    expected_severity: critical
+    expected_priority: critical
+
+  - id: PAY-02
+    service: payments
+    category: command-injection
+    cwe: CWE-78
+    file: product/demo-app/services/payments/Program.cs
+    line: 42
+    description: /refund passes untrusted transactionId and reason values to a shell command for audit logging.
+    exposed: false
+    reachable: true
+    kev: false
+    expected_severity: critical
+    expected_priority: high
+
+  - id: PAY-03
+    service: payments
+    category: insecure-tls
+    cwe: CWE-295
+    file: product/demo-app/services/payments/Program.cs
+    line: 64
+    description: /bank/status accepts any TLS certificate via ServerCertificateCustomValidationCallback.
+    exposed: false
+    reachable: true
+    kev: false
+    expected_severity: high
+    expected_priority: high
+
+  - id: PAY-04
+    service: payments
+    category: vulnerable-dependency
+    cwe: CWE-502
+    file: product/demo-app/services/payments/Payments.csproj
+    line: 8
+    cve: CVE-2021-23758
+    package: AjaxNetProfessional
+    installed_version: 21.11.29
+    fixed_version: 21.11.29.1
+    cvss: 9.8
+    description: Pinned AjaxNetProfessional 21.11.29 allows remote code execution via unsafe deserialization; listed in CISA KEV.
+    exposed: false
+    reachable: true
+    kev: true
+    expected_severity: critical
+    expected_priority: critical
+
+  - id: PAY-05
+    service: payments
+    category: vulnerable-dependency
+    cwe: CWE-502
+    file: product/demo-app/services/payments/Payments.csproj
+    line: 8
+    cve: CVE-2021-43853
+    package: AjaxNetProfessional
+    installed_version: 21.11.29
+    fixed_version: 21.12.22.1
+    cvss: 8.7
+    description: Pinned AjaxNetProfessional 21.11.29 deserializes arbitrary JavaScript objects.
+    exposed: false
+    reachable: true
+    kev: false
+    expected_severity: high
+    expected_priority: medium
+
+  - id: PAY-06
+    service: payments
+    category: vulnerable-dependency
+    cwe: CWE-79
+    file: product/demo-app/services/payments/Payments.csproj
+    line: 8
+    cve: CVE-2023-49289
+    package: AjaxNetProfessional
+    installed_version: 21.11.29
+    fixed_version: 21.12.22.1
+    cvss: 6.3
+    description: Pinned AjaxNetProfessional 21.11.29 is vulnerable to cross-site scripting (Ajax Pro).
+    exposed: false
+    reachable: true
+    kev: false
+    expected_severity: medium
+    expected_priority: medium
