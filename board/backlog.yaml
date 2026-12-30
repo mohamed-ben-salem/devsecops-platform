@@ -20,18 +20,18 @@ tasks:
   approvers: [mohamed, marouani, mariem]
 - id: T01
   phase: 1-demo-app
-  title: 3 microservices (web gateway, orders API, payments) with injected code/dependency flaws
+  title: 3 microservices (.NET 10 LTS + React/Ant Design) with injected code/dependency flaws
   agent: app-builder
   deps: [T00]
   inputs: [docs/architecture.md, AGENTS.md]
   outputs: [product/demo-app/services/*, product/demo-app/injected-flaws.yaml]
-  deliverables: [product/demo-app/injected-flaws.yaml]
-  gate: [python -m compileall -q product/demo-app/services]
+  deliverables: [product/demo-app/injected-flaws.yaml, product/demo-app/services/PdsDemoApp.sln, product/demo-app/services/web-gateway/frontend/package.json]
+  gate: [dotnet build product/demo-app/services/PdsDemoApp.sln --nologo, npm --prefix product/demo-app/services/web-gateway/frontend run build]
   budget: 70000
   owner: mohamed
 - id: T02
   phase: 1-demo-app
-  title: Dockerfiles + Kubernetes manifests (kind) with injected misconfigurations
+  title: Dockerfiles (.NET 10 + Node/Vite) + Kubernetes manifests (kind) with injected misconfigurations
   agent: app-builder
   deps: [T01]
   inputs: [docs/architecture.md, product/demo-app/injected-flaws.yaml]

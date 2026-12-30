@@ -99,21 +99,27 @@ tickets:
 - key: PDS-002
   task: T01
   phase: 1-demo-app
-  title: Build the 3 demo microservices with injected code and dependency flaws
+  title: Build the 3 demo microservices (.NET 10 + React/Ant Design) with injected code and dependency flaws
   assignee: mohamed
   priority: High
   points: 8
-  labels: [demo-app, injected-flaws]
+  labels: [demo-app, injected-flaws, dotnet, react]
   description: |
-    Build a web gateway, an orders API and a payments service, small but realistic. Plant known weaknesses on purpose:
-    an injection bug, an unsafe deserialisation, a hard-coded FAKE secret marked `# INJECTED`, and dependencies pinned to
-    versions that carry real CVEs (some of them listed in the CISA KEV catalogue). Every planted flaw is written in
-    `injected-flaws.yaml` with id, service, file, category and expected severity. That file is the ground truth used
-    by the evaluation, so it must be exact.
+    Build a web gateway, an orders API and a payments service as three small but realistic ASP.NET Core **.NET 10 LTS**
+    (latest patched 10.0.x) services in `product/demo-app/services/` with a solution `PdsDemoApp.sln`. The `web-gateway`
+    serves a **React + Ant Design** SPA built with Vite (`frontend/`) and proxies `/api` to `orders-api`; `orders-api`
+    stores orders (SQLite or in-memory) and calls `payments`; `payments` is the payment stub. Pin NuGet packages in
+    `packages.lock.json` and frontend packages with `package-lock.json`. Plant known weaknesses on purpose: an injection
+    bug, an unsafe deserialisation, a hard-coded FAKE secret marked `# INJECTED`, and dependencies pinned to versions
+    that carry real CVEs (some of them listed in the CISA KEV catalogue). Every planted flaw is written in
+    `injected-flaws.yaml` with id, service, file, line, category and expected severity. That file is the ground truth
+    used by the evaluation, so it must be exact. The .NET runtime itself stays patched (never rely on .NET 8 or an
+    outdated runtime).
   acceptance:
-    - "Three services start, and `python -m compileall` passes on product/demo-app/services"
+    - "`dotnet build product/demo-app/services/PdsDemoApp.sln --nologo` passes and the React/Ant Design frontend builds (`npm --prefix product/demo-app/services/web-gateway/frontend run build`)"
+    - "Three services start (web-gateway serves the UI + `/health`, orders-api and payments APIs respond)"
     - "injected-flaws.yaml lists every planted flaw with file and line"
-    - "At least 3 flaws per service and at least 2 KEV-listed CVEs among the dependencies"
+    - "At least 3 flaws per service and at least 2 KEV-listed CVEs among the pinned NuGet dependencies"
     - "No real secret anywhere; fake secrets carry the `# INJECTED` marker"
 
 - key: PDS-003
@@ -125,8 +131,9 @@ tickets:
   points: 5
   labels: [demo-app, docker, kubernetes]
   description: |
-    Containerise the three services and write the Kubernetes manifests that deploy them on kind with kustomize.
-    Add realistic misconfigurations on purpose: a container running as root, `latest` image tags, no resource limits,
+    Containerise the three .NET 10 services with multi-stage Dockerfiles (Node/Vite build stage for the React + Ant Design
+    web-gateway, latest patched .NET 10 runtime base image pinned by digest) and write the Kubernetes manifests that deploy
+    them on kind with kustomize. Add realistic misconfigurations on purpose: a container running as root, `latest` image tags, no resource limits,
     a privileged pod, a service exposed without need, a missing NetworkPolicy. Add each one to injected-flaws.yaml.
     One service must be internet-exposed and another internal-only, because the scoring engine uses exposure as a feature.
   acceptance:
