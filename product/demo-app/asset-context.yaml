@@ -1,0 +1,16 @@
+# Asset context used by the contextual scoring engine (contracts/scoring-spec.md).
+# Values match docs/architecture.md and the pds015.io/* labels in product/demo-app/k8s.
+version: 1
+services:
+  web-gateway:
+    exposure: internet
+    criticality: 4
+    reachable: true
+  orders-api:
+    exposure: internal
+    criticality: 4
+    reachable: true
+  payments:
+    exposure: internal
+    criticality: 5
+    reachable: true
