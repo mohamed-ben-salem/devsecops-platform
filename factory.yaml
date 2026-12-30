@@ -34,6 +34,11 @@ agent_allowed_commands:      # prefix allowlist for the agent `run` tool (no she
   - python
   - pytest
   - ruff
+  - dotnet build
+  - dotnet test
+  - npm ci
+  - npm run build
+  - npm --prefix
   - yamllint
   - terraform fmt
   - terraform validate

@@ -15,15 +15,15 @@ Format: Context, Decision, Alternatives rejected, Consequences, Status.
 
 ## ADR-02 — Semgrep for SAST
 - Status: Accepted | Reversibility: cheap
-- Context: need customisable SAST on Python services, local + CI, fast, free tier, SARIF/JSON output.
-- Decision: Semgrep with `p/python`, `p/owasp-top-ten` and a small custom rule set for the injected flaws; JSON raw -> UnifiedFinding `category=sast`.
+- Context: need customisable SAST on .NET/C# services, local + CI, fast, free tier, SARIF/JSON output.
+- Decision: Semgrep with C# rules (including `p/owasp-top-ten`) and a small custom rule set for the injected flaws; JSON raw -> UnifiedFinding `category=sast`.
 - Alternatives rejected: Bandit (Python only, fewer rule packs), CodeQL (heavy, licence/queries slower to tune), SonarQube (server to host).
 - Consequences: rules pinned by version/image tag; findings mapped via normaliser, never consumed raw downstream.
 
 ## ADR-03 — Trivy for SCA and container scanning
 - Status: Accepted | Reversibility: cheap
 - Context: need dependency (lockfile) and image vulnerability scanning with CVSS/CVE/fixed version, usable in CI and local.
-- Decision: Trivy `fs` for dependencies/config and `trivy image` for built images; raw JSON -> `category=sca` / `category=container`.
+- Decision: Trivy `fs` for NuGet (`packages.lock.json`), npm (`package-lock.json`) and config, and `trivy image` for built images; raw JSON -> `category=sca` / `category=container`.
 - Alternatives rejected: Grype alone (we keep it for SBOM scan), Snyk (paid, account), Dependency-Track (extra server; DefectDojo already tracks).
 - Consequences: Trivy DB cached in CI; output normalised; severity mapped to the schema enum.
 
@@ -117,3 +117,10 @@ Format: Context, Decision, Alternatives rejected, Consequences, Status.
 - Decision: `product/policies/exceptions.yaml` is the only place exceptions are declared (target fingerprint or rule+resource, justification, approver, ticket, expires, scope); Conftest validates it and enforces it; a render script turns admission-scoped entries into Kyverno `PolicyException` resources at deploy time; expired or unapproved entries are hard failures.
 - Alternatives rejected: separate exception lists per gate (drift, no single audit trail), annotations on manifests (bypasses review trail), no expiry (exceptions become permanent).
 - Consequences: changing an exception requires a reviewed PR to the registry; expiry dates force re-justification during the project lifetime.
+
+## ADR-17 — .NET 10 LTS microservices + React/Ant Design for the demo app
+- Status: Accepted | Reversibility: cheap
+- Context: the team is comfortable with C#; we want realistic enterprise-style microservices and a modern UI without hand-written CSS, while keeping SAST/SCA/container findings and offline-reproducible builds.
+- Decision: three ASP.NET Core services on **.NET 10 LTS** (latest patched 10.0.x, base images pinned by digest); `web-gateway` serves a **React + Ant Design** SPA built with Vite; NuGet packages are pinned with `packages.lock.json`, frontend deps with `package-lock.json`. The runtime stays patched; intentional flaws are injected in C# code and deliberately pinned vulnerable NuGet packages, all registered in `injected-flaws.yaml`.
+- Alternatives rejected: .NET 8 (support ended 10 Nov 2026, no more security patches); Python/Flask + plain HTML (less polished UI, misses the team's C# experience); React with custom CSS only (more UI work for an inconsistent result).
+- Consequences: T01/T02/T05 gates add `dotnet build` and a Node/Vite build step; Trivy scans NuGet/npm lockfiles and images; Semgrep uses C# rules. Never rely on an outdated runtime to create findings.
