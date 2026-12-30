@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "AjaxNetProfessional": {
+        "type": "Direct",
+        "requested": "[21.11.29, )",
+        "resolved": "21.11.29",
+        "contentHash": "pFB8CaBe+naC62vhvEHEGj3h9F89Rn8Ag5j8PysnoYpDCdCx2K/NT9SH/3MEz3A86HjW6xX/t3AC8EnyVZWxJg=="
+      }
+    }
+  }
+}

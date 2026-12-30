@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <AssemblyName>WebGateway</AssemblyName>
+    <RootNamespace>WebGateway</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="12.0.3" /> <!-- INJECTED: GW-04 -->
+    <PackageReference Include="Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets" Version="2.1.3" /> <!-- INJECTED: GW-05 -->
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="frontend/dist/**/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="frontend/dist/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
