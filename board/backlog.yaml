@@ -35,7 +35,7 @@ tasks:
   agent: app-builder
   deps: [T01]
   inputs: [docs/architecture.md, product/demo-app/injected-flaws.yaml]
-  outputs: [product/demo-app/services/*/Dockerfile, product/demo-app/k8s/*, product/demo-app/injected-flaws.yaml]
+  outputs: [product/demo-app/services/*/Dockerfile, product/demo-app/k8s/*, product/demo-app/injected-flaws.yaml, product/demo-app/asset-context.yaml]
   deliverables: [product/demo-app/k8s/kustomization.yaml]
   gate: [yamllint -d relaxed product/demo-app/k8s]
   budget: 50000
